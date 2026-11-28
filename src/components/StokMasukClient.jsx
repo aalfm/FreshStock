@@ -6,6 +6,7 @@ import AppShell from "./AppShell";
 import StatusBadge from "./StatusBadge";
 import { useToast } from "./ToastProvider";
 import { formatTanggal, getLocalDateString } from "@/lib/format";
+import { parseResponseJson } from "@/lib/http";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
 
 export default function StokMasukClient({ user }) {
@@ -29,10 +30,10 @@ export default function StokMasukClient({ user }) {
     try {
       const [prodRes, batchRes] = await Promise.all([
         fetch("/api/produk?active_only=true"),
-        fetch("/api/batch-stok"),
+        fetch("/api/batch-stok?sort=newest&limit=8"),
       ]);
-      const prodJson = await prodRes.json();
-      const batchJson = await batchRes.json();
+      const prodJson = await parseResponseJson(prodRes);
+      const batchJson = await parseResponseJson(batchRes);
       if (!prodRes.ok) {
         throw new Error(prodJson.error || "Gagal memuat data produk.");
       }
@@ -44,7 +45,7 @@ export default function StokMasukClient({ user }) {
       if (prodList.length > 0) {
         setIdProduk((prev) => prev || String(prodList[0].id_produk));
       }
-      setRecentBatches((batchJson.data || []).slice(0, 8));
+      setRecentBatches(batchJson.data || []);
     } catch (err) {
       const msg = err.message || "Gagal memuat data produk atau batch.";
       setError(msg);

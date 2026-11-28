@@ -17,6 +17,7 @@ import Modal from "./Modal";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
 import { useToast } from "./ToastProvider";
 import { formatRupiah, formatTanggal, getBatchExpiryStatus } from "@/lib/format";
+import { parseResponseJson } from "@/lib/http";
 
 const EMPTY_FORM = {
   id_kategori: "",
@@ -45,6 +46,7 @@ export default function ProdukClient({ user }) {
 
   const [detailData, setDetailData] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const detailAbortRef = useRef(null);
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -125,19 +127,35 @@ export default function ProdukClient({ user }) {
     setModalOpen(true);
   }
 
+  function closeDetail() {
+    detailAbortRef.current?.abort();
+    detailAbortRef.current = null;
+    setDetailData(null);
+    setDetailLoading(false);
+  }
+
   async function openDetail(idProduk) {
+    detailAbortRef.current?.abort();
+    const controller = new AbortController();
+    detailAbortRef.current = controller;
+
     setDetailLoading(true);
     setDetailData({ loading: true });
     try {
-      const res = await fetch(`/api/produk/${idProduk}`);
-      const json = await res.json();
+      const res = await fetch(`/api/produk/${idProduk}`, {
+        signal: controller.signal,
+      });
+      const json = await parseResponseJson(res);
       if (!res.ok) throw new Error(json.error || "Gagal memuat detail produk.");
       setDetailData(json.data);
     } catch (err) {
+      if (err.name === "AbortError") return;
       showToast(err.message, "error");
       setDetailData(null);
     } finally {
-      setDetailLoading(false);
+      if (detailAbortRef.current === controller) {
+        setDetailLoading(false);
+      }
     }
   }
 
@@ -570,7 +588,7 @@ export default function ProdukClient({ user }) {
       <Modal
         open={Boolean(detailData)}
         title="Detail Produk & Daftar Batch"
-        onClose={() => setDetailData(null)}
+        onClose={closeDetail}
         maxWidthClass="max-w-2xl"
       >
         {detailLoading ? (

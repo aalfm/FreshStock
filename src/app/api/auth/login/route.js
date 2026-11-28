@@ -17,6 +17,12 @@ export async function POST(request) {
         { status: 400 }
       );
     }
+    if (username.length > 50 || password.length > 128) {
+      return NextResponse.json(
+        { error: "Username atau password tidak valid." },
+        { status: 401 }
+      );
+    }
 
     const res = await query(
       `SELECT id_pengguna, username, nama_lengkap, password_hash, peran, is_active

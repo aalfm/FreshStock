@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { mapPgError, parseJsonBody, query } from "@/lib/db";
+import { isPositiveSafeInt, mapPgError, parseJsonBody, query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 
 export async function PATCH(request, { params }) {
@@ -10,13 +10,13 @@ export async function PATCH(request, { params }) {
 
   try {
     const { id } = await params;
-    const idKategori = Number(id);
-    if (!Number.isInteger(idKategori) || idKategori <= 0) {
+    if (!isPositiveSafeInt(id)) {
       return NextResponse.json(
         { error: "ID kategori tidak valid." },
         { status: 400 }
       );
     }
+    const idKategori = Number(id);
 
     const { data: body, error: jsonError } = await parseJsonBody(request);
     if (jsonError) {
@@ -75,13 +75,13 @@ export async function DELETE(_request, { params }) {
 
   try {
     const { id } = await params;
-    const idKategori = Number(id);
-    if (!Number.isInteger(idKategori) || idKategori <= 0) {
+    if (!isPositiveSafeInt(id)) {
       return NextResponse.json(
         { error: "ID kategori tidak valid." },
         { status: 400 }
       );
     }
+    const idKategori = Number(id);
 
     const res = await query(
       `DELETE FROM kategori WHERE id_kategori = $1 RETURNING id_kategori`,
@@ -96,14 +96,20 @@ export async function DELETE(_request, { params }) {
 
     return NextResponse.json({ message: "Kategori berhasil dihapus." });
   } catch (err) {
-    const mapped = mapPgError(err);
-    if (mapped) {
+    if (err?.code === "23503") {
       return NextResponse.json(
         {
           error:
             "Kategori tidak dapat dihapus karena masih digunakan oleh produk.",
         },
         { status: 409 }
+      );
+    }
+    const mapped = mapPgError(err);
+    if (mapped) {
+      return NextResponse.json(
+        { error: mapped.message },
+        { status: mapped.status }
       );
     }
     console.error("DELETE /api/kategori/[id] error:", err);

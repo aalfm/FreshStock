@@ -72,6 +72,14 @@ export async function parseJsonBody(request) {
 }
 
 /**
+ * Memeriksa apakah nilai merupakan bilangan bulat positif dalam batas aman BIGINT/JS.
+ */
+export function isPositiveSafeInt(value) {
+  const num = Number(value);
+  return Number.isSafeInteger(num) && num > 0;
+}
+
+/**
  * Mem-parsing parameter paginasi (page & limit) dari URLSearchParams.
  */
 export function parsePagination(
@@ -128,10 +136,11 @@ export function mapPgError(error) {
         message: "Nilai angka melebihi batas yang diizinkan.",
       };
     case "22007":
+    case "22008":
     case "22P02":
       return {
         status: 400,
-        message: "Format data input tidak valid.",
+        message: "Format atau rentang nilai input tidak valid.",
       };
     default:
       return null;

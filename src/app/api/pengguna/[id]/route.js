@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { mapPgError, parseJsonBody, query } from "@/lib/db";
+import { isPositiveSafeInt, mapPgError, parseJsonBody, query } from "@/lib/db";
 import { hashPassword, requireAuth } from "@/lib/auth";
 
 export async function PATCH(request, { params }) {
@@ -10,13 +10,13 @@ export async function PATCH(request, { params }) {
 
   try {
     const { id } = await params;
-    const idPengguna = Number(id);
-    if (!Number.isInteger(idPengguna) || idPengguna <= 0) {
+    if (!isPositiveSafeInt(id)) {
       return NextResponse.json(
         { error: "ID pengguna tidak valid." },
         { status: 400 }
       );
     }
+    const idPengguna = Number(id);
 
     const { data: body, error: jsonError } = await parseJsonBody(request);
     if (jsonError) {
@@ -59,9 +59,9 @@ export async function PATCH(request, { params }) {
         { status: 400 }
       );
     }
-    if (rawPassword && rawPassword.length < 6) {
+    if (rawPassword && (rawPassword.trim().length < 6 || rawPassword.length > 128)) {
       return NextResponse.json(
-        { error: "Password baru minimal 6 karakter." },
+        { error: "Password baru wajib 6-128 karakter dan tidak boleh hanya spasi." },
         { status: 400 }
       );
     }

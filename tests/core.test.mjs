@@ -6,6 +6,7 @@ import {
   formatTanggal,
   getBatchExpiryStatus,
   getLocalDateString,
+  isValidIsoDate,
 } from "../src/lib/format.js";
 import {
   createSessionToken,
@@ -21,11 +22,17 @@ import {
   executeSaleTransaction,
 } from "../src/lib/fefoCore.js";
 
-test("format helpers: formatRupiah, formatNoTransaksi, getLocalDateString, formatTanggal", () => {
+test("format helpers: formatRupiah, formatNoTransaksi, getLocalDateString, formatTanggal, isValidIsoDate", () => {
   assert.equal(formatRupiah(15000), "Rp15.000");
+  assert.equal(formatRupiah("tidak-valid"), "Rp0");
   assert.equal(formatNoTransaksi(7), "TRX-0007");
   assert.equal(getLocalDateString(new Date(2026, 10, 28)), "2026-11-28");
   assert.match(formatTanggal("2026-11-28"), /28.*2026/);
+  assert.equal(formatTanggal("2026-02-31"), "-");
+  assert.equal(isValidIsoDate("2024-02-29"), true);
+  assert.equal(isValidIsoDate("2026-02-29"), false);
+  assert.equal(isValidIsoDate("2026-02-31"), false);
+  assert.equal(isValidIsoDate("2026-13-01"), false);
 });
 
 test("getBatchExpiryStatus: handles expired, warning, and safe dates", () => {
@@ -317,4 +324,9 @@ test("executeCancelTransaction & executeBatchStockAdjustment", async () => {
   });
   assert.equal(adjusted.stok_tersisa, 0);
   assert.deepEqual(movements, ["pembatalan", "penyesuaian", "pemusnahan"]);
+
+  await assert.rejects(
+    executeCancelTransaction(mockRunInTx, "99999999999999999999", 1),
+    (err) => err instanceof BusinessError && err.status === 400
+  );
 });

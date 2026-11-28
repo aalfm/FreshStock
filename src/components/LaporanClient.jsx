@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BarChart3, Download, ReceiptText, ShoppingBag, Wallet } from "lucide-react";
 import AppShell from "./AppShell";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
 import { formatRupiah, formatTanggal, getLocalDateString } from "@/lib/format";
 import { downloadCsv } from "@/lib/csv";
+import { parseResponseJson } from "@/lib/http";
 
 export default function LaporanClient({ user }) {
   const [dateFrom, setDateFrom] = useState(() => {
@@ -17,8 +18,14 @@ export default function LaporanClient({ user }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const abortRef = useRef(null);
 
   const loadData = useCallback(async () => {
+    if (!dateFrom || !dateTo) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
     setError("");
     try {
@@ -26,14 +33,19 @@ export default function LaporanClient({ user }) {
         date_from: dateFrom,
         date_to: dateTo,
       });
-      const res = await fetch(`/api/laporan?${params.toString()}`);
-      const json = await res.json();
+      const res = await fetch(`/api/laporan?${params.toString()}`, {
+        signal: controller.signal,
+      });
+      const json = await parseResponseJson(res);
       if (!res.ok) throw new Error(json.error || "Gagal memuat laporan.");
       setData(json.data);
     } catch (err) {
+      if (err.name === "AbortError") return;
       setError(err.message);
     } finally {
-      setLoading(false);
+      if (abortRef.current === controller) {
+        setLoading(false);
+      }
     }
   }, [dateFrom, dateTo]);
 
@@ -41,8 +53,23 @@ export default function LaporanClient({ user }) {
     const timer = setTimeout(() => {
       loadData();
     }, 0);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      abortRef.current?.abort();
+    };
   }, [loadData]);
+
+  function applyPreset(days) {
+    const now = new Date();
+    const from = new Date(now);
+    if (days === "month") {
+      from.setDate(1);
+    } else {
+      from.setDate(from.getDate() - (days - 1));
+    }
+    setDateFrom(getLocalDateString(from));
+    setDateTo(getLocalDateString(now));
+  }
 
   const maxDaily = Math.max(
     1,
@@ -117,6 +144,29 @@ export default function LaporanClient({ user }) {
             onChange={(e) => setDateTo(e.target.value)}
             className="mt-1 rounded-[10px] border border-[#E4EAE2] px-3 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
           />
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => applyPreset(7)}
+            className="rounded-[8px] border border-[#E4EAE2] bg-[#F7F9F5] px-3 py-2 text-xs font-semibold text-[#1F2D23] hover:bg-[#EAF4E8]"
+          >
+            7 Hari
+          </button>
+          <button
+            type="button"
+            onClick={() => applyPreset(30)}
+            className="rounded-[8px] border border-[#E4EAE2] bg-[#F7F9F5] px-3 py-2 text-xs font-semibold text-[#1F2D23] hover:bg-[#EAF4E8]"
+          >
+            30 Hari
+          </button>
+          <button
+            type="button"
+            onClick={() => applyPreset("month")}
+            className="rounded-[8px] border border-[#E4EAE2] bg-[#F7F9F5] px-3 py-2 text-xs font-semibold text-[#1F2D23] hover:bg-[#EAF4E8]"
+          >
+            Bulan Ini
+          </button>
         </div>
       </div>
 

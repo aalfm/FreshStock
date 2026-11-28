@@ -15,6 +15,7 @@ import {
   formatTanggal,
   formatTanggalWaktu,
 } from "@/lib/format";
+import { parseResponseJson } from "@/lib/http";
 
 export default function TransaksiClient({ user }) {
   const { showToast } = useToast();
@@ -32,6 +33,7 @@ export default function TransaksiClient({ user }) {
 
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const detailAbortRef = useRef(null);
 
   const [cancelTarget, setCancelTarget] = useState(null);
   const [cancelling, setCancelling] = useState(false);
@@ -86,19 +88,35 @@ export default function TransaksiClient({ user }) {
     };
   }, [loadData, search]);
 
+  function closeDetail() {
+    detailAbortRef.current?.abort();
+    detailAbortRef.current = null;
+    setDetail(null);
+    setDetailLoading(false);
+  }
+
   async function openDetail(idTransaksi) {
+    detailAbortRef.current?.abort();
+    const controller = new AbortController();
+    detailAbortRef.current = controller;
+
     setDetailLoading(true);
     setDetail({ loading: true });
     try {
-      const res = await fetch(`/api/transaksi/${idTransaksi}`);
-      const json = await res.json();
+      const res = await fetch(`/api/transaksi/${idTransaksi}`, {
+        signal: controller.signal,
+      });
+      const json = await parseResponseJson(res);
       if (!res.ok) throw new Error(json.error || "Gagal memuat detail.");
       setDetail(json.data);
     } catch (err) {
+      if (err.name === "AbortError") return;
       showToast(err.message, "error");
       setDetail(null);
     } finally {
-      setDetailLoading(false);
+      if (detailAbortRef.current === controller) {
+        setDetailLoading(false);
+      }
     }
   }
 
@@ -284,8 +302,9 @@ export default function TransaksiClient({ user }) {
       <Modal
         open={Boolean(detail)}
         title="Detail Transaksi"
-        onClose={() => setDetail(null)}
+        onClose={closeDetail}
         maxWidthClass="max-w-2xl"
+        preventClose={Boolean(cancelTarget)}
         overlayClassName="print-receipt-overlay"
         cardClassName="print-receipt-card"
       >

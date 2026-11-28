@@ -62,9 +62,9 @@ export async function POST(request) {
         { status: 400 }
       );
     }
-    if (password.length < 6) {
+    if (password.trim().length < 6 || password.length > 128) {
       return NextResponse.json(
-        { error: "Password minimal 6 karakter." },
+        { error: "Password wajib 6-128 karakter dan tidak boleh hanya spasi." },
         { status: 400 }
       );
     }

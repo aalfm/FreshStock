@@ -23,9 +23,11 @@ export async function GET() {
         `SELECT
            (SELECT COUNT(*)::int FROM produk WHERE is_active = true) AS total_produk,
            (
-             SELECT COALESCE(SUM(stok_tersisa), 0)::int
-             FROM batch_stok
-             WHERE tanggal_kedaluwarsa >= CURRENT_DATE
+             SELECT COALESCE(SUM(bs.stok_tersisa), 0)::int
+             FROM batch_stok bs
+             JOIN produk p ON p.id_produk = bs.id_produk
+             WHERE p.is_active = true
+               AND bs.tanggal_kedaluwarsa >= CURRENT_DATE
            ) AS stok_tersedia,
            (
              SELECT COUNT(*)::int FROM (

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { mapPgError, parseJsonBody, query } from "@/lib/db";
+import { isPositiveSafeInt, mapPgError, parseJsonBody, query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { EXPIRY_WARNING_DAYS } from "@/lib/format";
 
@@ -11,13 +11,13 @@ export async function GET(_request, { params }) {
 
   try {
     const { id } = await params;
-    const idProduk = Number(id);
-    if (!Number.isInteger(idProduk) || idProduk <= 0) {
+    if (!isPositiveSafeInt(id)) {
       return NextResponse.json(
         { error: "ID produk tidak valid." },
         { status: 400 }
       );
     }
+    const idProduk = Number(id);
 
     const prodRes = await query(
       `SELECT
@@ -83,13 +83,13 @@ export async function PATCH(request, { params }) {
 
   try {
     const { id } = await params;
-    const idProduk = Number(id);
-    if (!Number.isInteger(idProduk) || idProduk <= 0) {
+    if (!isPositiveSafeInt(id)) {
       return NextResponse.json(
         { error: "ID produk tidak valid." },
         { status: 400 }
       );
     }
+    const idProduk = Number(id);
 
     const { data: body, error: jsonError } = await parseJsonBody(request);
     if (jsonError) {
@@ -132,9 +132,9 @@ export async function PATCH(request, { params }) {
         ? 0
         : Number(body.stok_minimum);
     const is_active =
-      typeof body?.is_active === "boolean" ? body.is_active : true;
+      typeof body?.is_active === "boolean" ? body.is_active : null;
 
-    if (!Number.isInteger(id_kategori) || id_kategori <= 0) {
+    if (!isPositiveSafeInt(id_kategori)) {
       return NextResponse.json(
         { error: "Kategori produk wajib dipilih." },
         { status: 400 }
@@ -184,7 +184,7 @@ export async function PATCH(request, { params }) {
            harga_jual = $4,
            satuan = $5,
            stok_minimum = $6,
-           is_active = $7
+           is_active = COALESCE($7, is_active)
        WHERE id_produk = $8
        RETURNING id_produk, id_kategori, nama_produk, deskripsi, harga_jual, satuan, stok_minimum, is_active`,
       [
@@ -234,13 +234,13 @@ export async function DELETE(_request, { params }) {
 
   try {
     const { id } = await params;
-    const idProduk = Number(id);
-    if (!Number.isInteger(idProduk) || idProduk <= 0) {
+    if (!isPositiveSafeInt(id)) {
       return NextResponse.json(
         { error: "ID produk tidak valid." },
         { status: 400 }
       );
     }
+    const idProduk = Number(id);
 
     const res = await query(
       `DELETE FROM produk WHERE id_produk = $1 RETURNING id_produk`,
@@ -255,14 +255,20 @@ export async function DELETE(_request, { params }) {
 
     return NextResponse.json({ message: "Produk berhasil dihapus." });
   } catch (err) {
-    const mapped = mapPgError(err);
-    if (mapped) {
+    if (err?.code === "23503") {
       return NextResponse.json(
         {
           error:
             "Produk tidak dapat dihapus karena sudah memiliki batch stok atau riwayat transaksi. Gunakan opsi Nonaktifkan.",
         },
         { status: 409 }
+      );
+    }
+    const mapped = mapPgError(err);
+    if (mapped) {
+      return NextResponse.json(
+        { error: mapped.message },
+        { status: mapped.status }
       );
     }
     console.error("DELETE /api/produk/[id] error:", err);

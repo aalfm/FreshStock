@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { mapPgError, parseJsonBody, query } from "@/lib/db";
+import { isPositiveSafeInt, mapPgError, parseJsonBody, query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 
 export async function PATCH(request, { params }) {
@@ -10,13 +10,13 @@ export async function PATCH(request, { params }) {
 
   try {
     const { id } = await params;
-    const idPelanggan = Number(id);
-    if (!Number.isInteger(idPelanggan) || idPelanggan <= 0) {
+    if (!isPositiveSafeInt(id)) {
       return NextResponse.json(
         { error: "ID pelanggan tidak valid." },
         { status: 400 }
       );
     }
+    const idPelanggan = Number(id);
 
     const { data: body, error: jsonError } = await parseJsonBody(request);
     if (jsonError) {
@@ -76,13 +76,13 @@ export async function DELETE(_request, { params }) {
 
   try {
     const { id } = await params;
-    const idPelanggan = Number(id);
-    if (!Number.isInteger(idPelanggan) || idPelanggan <= 0) {
+    if (!isPositiveSafeInt(id)) {
       return NextResponse.json(
         { error: "ID pelanggan tidak valid." },
         { status: 400 }
       );
     }
+    const idPelanggan = Number(id);
 
     const res = await query(
       `DELETE FROM pelanggan WHERE id_pelanggan = $1 RETURNING id_pelanggan`,
@@ -98,14 +98,20 @@ export async function DELETE(_request, { params }) {
 
     return NextResponse.json({ message: "Pelanggan berhasil dihapus." });
   } catch (err) {
-    const mapped = mapPgError(err);
-    if (mapped) {
+    if (err?.code === "23503") {
       return NextResponse.json(
         {
           error:
             "Pelanggan tidak dapat dihapus karena sudah memiliki riwayat transaksi.",
         },
         { status: 409 }
+      );
+    }
+    const mapped = mapPgError(err);
+    if (mapped) {
+      return NextResponse.json(
+        { error: mapped.message },
+        { status: mapped.status }
       );
     }
     console.error("DELETE /api/pelanggan/[id] error:", err);

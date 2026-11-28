@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { mapPgError, parseJsonBody, query } from "@/lib/db";
+import { isPositiveSafeInt, mapPgError, parseJsonBody, query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 
 export async function GET(request) {
@@ -22,14 +22,13 @@ export async function GET(request) {
       conditions.push(`p.nama_produk ILIKE $${params.length}`);
     }
     if (idKategori) {
-      const parsedKat = Number(idKategori);
-      if (!Number.isInteger(parsedKat) || parsedKat <= 0) {
+      if (!isPositiveSafeInt(idKategori)) {
         return NextResponse.json(
           { error: "Filter kategori tidak valid." },
           { status: 400 }
         );
       }
-      params.push(parsedKat);
+      params.push(Number(idKategori));
       conditions.push(`p.id_kategori = $${params.length}`);
     }
     if (activeOnly) {
@@ -101,7 +100,7 @@ export async function POST(request) {
         ? 0
         : Number(body.stok_minimum);
 
-    if (!Number.isInteger(id_kategori) || id_kategori <= 0) {
+    if (!isPositiveSafeInt(id_kategori)) {
       return NextResponse.json(
         { error: "Kategori produk wajib dipilih." },
         { status: 400 }

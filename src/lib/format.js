@@ -4,6 +4,23 @@ export const EXPIRY_WARNING_DAYS =
     ? parsedWarningDays
     : 7;
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Memvalidasi string tanggal berformat YYYY-MM-DD dan merupakan tanggal kalender yang sah
+ * (menolak tanggal tidak valid seperti 2026-02-31).
+ */
+export function isValidIsoDate(value) {
+  if (typeof value !== "string" || !ISO_DATE_RE.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  return (
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day
+  );
+}
+
 /**
  * Mengembalikan string tanggal lokal berformat YYYY-MM-DD tanpa pergeseran UTC.
  */
@@ -16,7 +33,8 @@ export function getLocalDateString(date = new Date()) {
 
 function parseDateValue(value) {
   if (!value) return null;
-  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+  if (typeof value === "string" && ISO_DATE_RE.test(value)) {
+    if (!isValidIsoDate(value)) return null;
     const [year, month, day] = value.split("-").map(Number);
     return new Date(year, month - 1, day);
   }
@@ -29,7 +47,8 @@ function parseDateValue(value) {
  * Format angka menjadi mata uang Rupiah Indonesia, contoh: Rp10.000
  */
 export function formatRupiah(value) {
-  const num = Number(value || 0);
+  const parsed = Number(value);
+  const num = Number.isFinite(parsed) ? parsed : 0;
   const formatted = new Intl.NumberFormat("id-ID", {
     maximumFractionDigits: 0,
   }).format(num);

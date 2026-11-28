@@ -8,8 +8,11 @@ import Pagination from "./Pagination";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
 import { formatNoTransaksi, formatTanggalWaktu } from "@/lib/format";
 import { downloadCsv } from "@/lib/csv";
+import { parseResponseJson } from "@/lib/http";
+import { useToast } from "./ToastProvider";
 
 export default function RiwayatStokClient({ user }) {
+  const { showToast } = useToast();
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -82,30 +85,47 @@ export default function RiwayatStokClient({ user }) {
     setPage(1);
   }
 
-  function handleExportCsv() {
-    const headers = [
-      "Waktu",
-      "Produk",
-      "Batch",
-      "Jenis Pergerakan",
-      "Perubahan",
-      "Stok Sebelum",
-      "Stok Sesudah",
-      "Oleh",
-      "Catatan",
-    ];
-    const rows = items.map((r) => [
-      r.created_at,
-      r.nama_produk,
-      `#${r.id_batch}`,
-      r.jenis_pergerakan,
-      r.perubahan_stok,
-      r.stok_sebelum,
-      r.stok_sesudah,
-      r.nama_pengguna,
-      r.catatan || "",
-    ]);
-    downloadCsv("riwayat-pergerakan-stok.csv", headers, rows);
+  async function handleExportCsv() {
+    try {
+      const params = new URLSearchParams();
+      if (search.trim()) params.set("search", search.trim());
+      if (jenis) params.set("jenis", jenis);
+      if (dateFrom) params.set("date_from", dateFrom);
+      if (dateTo) params.set("date_to", dateTo);
+      params.set("all", "true");
+
+      const res = await fetch(`/api/riwayat-stok?${params.toString()}`);
+      const json = await parseResponseJson(res);
+      if (!res.ok) {
+        throw new Error(json.error || "Gagal mengekspor riwayat stok.");
+      }
+
+      const headers = [
+        "Waktu",
+        "Produk",
+        "Batch",
+        "Jenis Pergerakan",
+        "Perubahan",
+        "Stok Sebelum",
+        "Stok Sesudah",
+        "Oleh",
+        "Catatan",
+      ];
+      const rows = (json.data || []).map((r) => [
+        r.created_at,
+        r.nama_produk,
+        `#${r.id_batch}`,
+        r.jenis_pergerakan,
+        r.perubahan_stok,
+        r.stok_sebelum,
+        r.stok_sesudah,
+        r.nama_pengguna,
+        r.catatan || "",
+      ]);
+      downloadCsv("riwayat-pergerakan-stok.csv", headers, rows);
+    } catch (err) {
+      showToast(err.message || "Gagal mengunduh CSV.", "error");
+    }
   }
 
   const hasFilters = Boolean(search || jenis || dateFrom || dateTo);

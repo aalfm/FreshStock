@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { parseJsonBody, query } from "@/lib/db";
+import { isPositiveSafeInt, parseJsonBody, query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { BusinessError, cancelSaleTransaction } from "@/lib/fefo";
 
@@ -11,13 +11,13 @@ export async function GET(_request, { params }) {
 
   try {
     const { id } = await params;
-    const idTransaksi = Number(id);
-    if (!Number.isInteger(idTransaksi) || idTransaksi <= 0) {
+    if (!isPositiveSafeInt(id)) {
       return NextResponse.json(
         { error: "ID transaksi tidak valid." },
         { status: 400 }
       );
     }
+    const idTransaksi = Number(id);
 
     const headerRes = await query(
       `SELECT

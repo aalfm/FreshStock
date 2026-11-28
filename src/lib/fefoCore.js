@@ -86,10 +86,10 @@ export async function executeSaleTransaction(
   for (const item of items) {
     const idProduk = Number(item.id_produk);
     const jumlah = Number(item.jumlah);
-    if (!Number.isInteger(idProduk) || idProduk <= 0) {
+    if (!Number.isSafeInteger(idProduk) || idProduk <= 0) {
       throw new BusinessError("ID produk tidak valid.", 400);
     }
-    if (!Number.isInteger(jumlah) || jumlah <= 0) {
+    if (!Number.isSafeInteger(jumlah) || jumlah <= 0) {
       throw new BusinessError(
         "Jumlah pembelian harus lebih besar dari nol.",
         400
@@ -112,7 +112,7 @@ export async function executeSaleTransaction(
       id_pelanggan !== ""
     ) {
       const pelId = Number(id_pelanggan);
-      if (!Number.isInteger(pelId) || pelId <= 0) {
+      if (!Number.isSafeInteger(pelId) || pelId <= 0) {
         throw new BusinessError("Pelanggan tidak valid.", 400);
       }
       const pelRes = await client.query(
@@ -277,7 +277,7 @@ export async function executeCancelTransaction(
   idPengguna = null
 ) {
   const trxId = Number(idTransaksi);
-  if (!Number.isInteger(trxId) || trxId <= 0) {
+  if (!Number.isSafeInteger(trxId) || trxId <= 0) {
     throw new BusinessError("ID transaksi tidak valid.", 400);
   }
 
@@ -362,7 +362,7 @@ export async function executeBatchStockAdjustment(
   { id_batch, id_pengguna = null, action, stok_baru = null, catatan = "" }
 ) {
   const batchId = Number(id_batch);
-  if (!Number.isInteger(batchId) || batchId <= 0) {
+  if (!Number.isSafeInteger(batchId) || batchId <= 0) {
     throw new BusinessError("ID batch tidak valid.", 400);
   }
   if (action !== "write_off" && action !== "adjust") {

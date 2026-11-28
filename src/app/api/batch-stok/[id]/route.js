@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { parseJsonBody } from "@/lib/db";
+import { mapPgError, parseJsonBody } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { BusinessError, adjustBatchStock } from "@/lib/fefo";
 
@@ -34,6 +34,13 @@ export async function PATCH(request, { params }) {
   } catch (err) {
     if (err instanceof BusinessError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    const mapped = mapPgError(err);
+    if (mapped) {
+      return NextResponse.json(
+        { error: mapped.message },
+        { status: mapped.status }
+      );
     }
     console.error("PATCH /api/batch-stok/[id] error:", err);
     return NextResponse.json(

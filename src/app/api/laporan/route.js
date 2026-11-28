@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
-import { getLocalDateString } from "@/lib/format";
-
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+import { getLocalDateString, isValidIsoDate } from "@/lib/format";
 
 export async function GET(request) {
   const { error } = await requireAuth(["admin"]);
@@ -22,7 +20,7 @@ export async function GET(request) {
     const dateFrom = searchParams.get("date_from") || thirtyDaysAgo;
     const dateTo = searchParams.get("date_to") || today;
 
-    if (!ISO_DATE_RE.test(dateFrom) || !ISO_DATE_RE.test(dateTo)) {
+    if (!isValidIsoDate(dateFrom) || !isValidIsoDate(dateTo)) {
       return NextResponse.json(
         { error: "Format tanggal laporan tidak valid." },
         { status: 400 }

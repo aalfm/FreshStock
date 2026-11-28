@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { parsePagination, query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
+import { isValidIsoDate } from "@/lib/format";
 
 const VALID_TYPES = [
   "stok_masuk",
@@ -9,7 +10,6 @@ const VALID_TYPES = [
   "pemusnahan",
   "penyesuaian",
 ];
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function GET(request) {
   const { error } = await requireAuth(["admin"]);
@@ -23,6 +23,7 @@ export async function GET(request) {
     const jenis = searchParams.get("jenis");
     const dateFrom = searchParams.get("date_from");
     const dateTo = searchParams.get("date_to");
+    const fetchAll = searchParams.get("all") === "true";
     const { page, limit, offset } = parsePagination(searchParams, 25, 100);
 
     const conditions = [];
@@ -39,7 +40,7 @@ export async function GET(request) {
       conditions.push(`rs.jenis_pergerakan = $${params.length}`);
     }
     if (dateFrom) {
-      if (!ISO_DATE_RE.test(dateFrom)) {
+      if (!isValidIsoDate(dateFrom)) {
         return NextResponse.json(
           { error: "Format tanggal awal tidak valid." },
           { status: 400 }
@@ -49,7 +50,7 @@ export async function GET(request) {
       conditions.push(`rs.created_at::date >= $${params.length}::date`);
     }
     if (dateTo) {
-      if (!ISO_DATE_RE.test(dateTo)) {
+      if (!isValidIsoDate(dateTo)) {
         return NextResponse.json(
           { error: "Format tanggal akhir tidak valid." },
           { status: 400 }
@@ -78,7 +79,10 @@ export async function GET(request) {
     );
     const total = countRes.rows[0]?.total || 0;
 
-    const listParams = [...params, limit, offset];
+    const listParams = fetchAll ? params : [...params, limit, offset];
+    const limitClause = fetchAll
+      ? "LIMIT 5000"
+      : `LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
     const res = await query(
       `SELECT
          rs.id_riwayat,
@@ -100,17 +104,17 @@ export async function GET(request) {
        LEFT JOIN pengguna pgn ON pgn.id_pengguna = rs.id_pengguna
        ${whereClause}
        ORDER BY rs.created_at DESC, rs.id_riwayat DESC
-       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+       ${limitClause}`,
       listParams
     );
 
     return NextResponse.json({
       data: res.rows,
       pagination: {
-        page,
-        limit,
+        page: fetchAll ? 1 : page,
+        limit: fetchAll ? total || limit : limit,
         total,
-        total_pages: Math.max(1, Math.ceil(total / limit)),
+        total_pages: fetchAll ? 1 : Math.max(1, Math.ceil(total / limit)),
       },
     });
   } catch (err) {

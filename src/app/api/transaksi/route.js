@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { mapPgError, parseJsonBody, parsePagination, query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { BusinessError, createSaleTransaction } from "@/lib/fefo";
-
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+import { isValidIsoDate } from "@/lib/format";
 
 export async function GET(request) {
   const { error, session } = await requireAuth(["admin", "kasir"]);
@@ -29,15 +28,25 @@ export async function GET(request) {
     }
 
     if (search) {
+      const hasTrxPrefix = /^TRX-/i.test(search);
       const numericId = search.replace(/^TRX-0*/i, "");
       const parsedId = Number(numericId);
-      if (
+      const isValidId =
         /^\d+$/.test(numericId) &&
         Number.isSafeInteger(parsedId) &&
-        parsedId > 0
-      ) {
+        parsedId > 0;
+
+      if (isValidId && hasTrxPrefix) {
         params.push(parsedId);
         conditions.push(`t.id_transaksi = $${params.length}`);
+      } else if (isValidId) {
+        params.push(parsedId);
+        const idIdx = params.length;
+        params.push(`%${search}%`);
+        const nameIdx = params.length;
+        conditions.push(
+          `(t.id_transaksi = $${idIdx} OR COALESCE(pel.nama_pelanggan, 'Pelanggan Umum') ILIKE $${nameIdx})`
+        );
       } else {
         params.push(`%${search}%`);
         conditions.push(
@@ -51,7 +60,7 @@ export async function GET(request) {
       conditions.push(`t.status = $${params.length}`);
     }
     if (dateFrom) {
-      if (!ISO_DATE_RE.test(dateFrom)) {
+      if (!isValidIsoDate(dateFrom)) {
         return NextResponse.json(
           { error: "Format tanggal awal tidak valid." },
           { status: 400 }
@@ -61,7 +70,7 @@ export async function GET(request) {
       conditions.push(`t.tanggal_transaksi::date >= $${params.length}::date`);
     }
     if (dateTo) {
-      if (!ISO_DATE_RE.test(dateTo)) {
+      if (!isValidIsoDate(dateTo)) {
         return NextResponse.json(
           { error: "Format tanggal akhir tidak valid." },
           { status: 400 }

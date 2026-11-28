@@ -23,6 +23,7 @@ import {
   formatTanggal,
   formatTanggalWaktu,
 } from "@/lib/format";
+import { parseResponseJson } from "@/lib/http";
 
 const METODE_PEMBAYARAN = ["Tunai", "QRIS", "Transfer", "Kartu"];
 
@@ -60,14 +61,34 @@ export default function PosClient({ user }) {
         fetch("/api/pelanggan"),
         fetch("/api/kategori"),
       ]);
-      const prodJson = await prodRes.json();
-      const pelJson = await pelRes.json();
-      const katJson = await katRes.json();
+      const prodJson = await parseResponseJson(prodRes);
+      const pelJson = await parseResponseJson(pelRes);
+      const katJson = await parseResponseJson(katRes);
       if (!prodRes.ok) throw new Error(prodJson.error || "Gagal memuat produk.");
       if (pelRes.status === 401 || katRes.status === 401) {
         throw new Error("Sesi Anda berakhir. Silakan masuk kembali.");
       }
-      setProducts(prodJson.data || []);
+      const nextProducts = prodJson.data || [];
+      setProducts(nextProducts);
+      setCart((prev) =>
+        prev
+          .map((item) => {
+            const latest = nextProducts.find(
+              (p) => p.id_produk === item.id_produk
+            );
+            if (!latest || latest.stok_tersedia <= 0) return null;
+            const currentQty = Number(item.jumlah) || 1;
+            return {
+              ...item,
+              nama_produk: latest.nama_produk,
+              harga_jual: Number(latest.harga_jual),
+              satuan: latest.satuan,
+              stok_tersedia: latest.stok_tersedia,
+              jumlah: Math.min(currentQty, latest.stok_tersedia),
+            };
+          })
+          .filter(Boolean)
+      );
       if (pelRes.ok) setCustomers(pelJson.data || []);
       if (katRes.ok) setCategories(katJson.data || []);
     } catch (err) {
@@ -281,9 +302,12 @@ export default function PosClient({ user }) {
           })),
         }),
       });
-      const json = await res.json();
+      const json = await parseResponseJson(res);
       if (!res.ok) {
         showToast(json.error || "Transaksi gagal diproses.", "error");
+        if (res.status === 400 || res.status === 409) {
+          loadData();
+        }
         return;
       }
 
@@ -556,7 +580,10 @@ export default function PosClient({ user }) {
                       <button
                         key={m}
                         type="button"
-                        onClick={() => setMetode(m)}
+                        onClick={() => {
+                          setMetode(m);
+                          if (m !== "Tunai") setUangDibayar("");
+                        }}
                         className={`rounded-[8px] border py-2 text-xs font-semibold transition-colors ${
                           metode === m
                             ? "border-[#2F7D45] bg-[#EAF4E8] text-[#2F7D45]"
