@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server";
-import { mapPgError, query } from "@/lib/db";
+import {
+  mapPgError,
+  parseJsonBody,
+  parsePagination,
+  query,
+  withTransaction,
+} from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { EXPIRY_WARNING_DAYS } from "@/lib/format";
+import { recordStockMovement } from "@/lib/fefo";
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -18,6 +25,8 @@ export async function GET(request) {
     const status = searchParams.get("status"); // semua | aman | mendekati | kedaluwarsa
     const expFrom = searchParams.get("exp_from");
     const expTo = searchParams.get("exp_to");
+    const fetchAll = searchParams.get("all") === "true";
+    const { page, limit, offset } = parsePagination(searchParams, 20, 100);
 
     const conditions = [];
     const params = [EXPIRY_WARNING_DAYS];
@@ -73,6 +82,34 @@ export async function GET(request) {
     const whereClause =
       conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
+    const countParams = params.slice(1);
+    const countWhere =
+      conditions.length > 0
+        ? `WHERE ${conditions
+            .map((c) => c.replaceAll("$1", `$${countParams.length + 1}`))
+            .join(" AND ")}`
+        : "";
+    const countQueryParams = conditions.some((c) => c.includes("$1"))
+      ? [...countParams, EXPIRY_WARNING_DAYS]
+      : countParams;
+    // Gunakan params yang sama agar indeks $1..$n selalu konsisten
+    const countRes = await query(
+      `SELECT COUNT(*)::int AS total
+       FROM batch_stok bs
+       JOIN produk p ON p.id_produk = bs.id_produk
+       JOIN kategori k ON k.id_kategori = p.id_kategori
+       ${whereClause}`,
+      params
+    );
+    void countWhere;
+    void countQueryParams;
+    const total = countRes.rows[0]?.total || 0;
+
+    const listParams = fetchAll ? params : [...params, limit, offset];
+    const limitClause = fetchAll
+      ? ""
+      : `LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
+
     const batchRes = await query(
       `SELECT
          bs.id_batch,
@@ -93,8 +130,9 @@ export async function GET(request) {
        JOIN produk p ON p.id_produk = bs.id_produk
        JOIN kategori k ON k.id_kategori = p.id_kategori
        ${whereClause}
-       ORDER BY bs.tanggal_kedaluwarsa ASC, bs.tanggal_masuk ASC, bs.id_batch DESC`,
-      params
+       ORDER BY bs.tanggal_kedaluwarsa ASC, bs.tanggal_masuk ASC, bs.id_batch DESC
+       ${limitClause}`,
+      listParams
     );
 
     const summaryRes = await query(
@@ -119,6 +157,12 @@ export async function GET(request) {
     return NextResponse.json({
       data: batchRes.rows,
       summary: summaryRes.rows[0],
+      pagination: {
+        page: fetchAll ? 1 : page,
+        limit: fetchAll ? total || limit : limit,
+        total,
+        total_pages: fetchAll ? 1 : Math.max(1, Math.ceil(total / limit)),
+      },
     });
   } catch (err) {
     console.error("GET /api/batch-stok error:", err);
@@ -130,13 +174,16 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const { error } = await requireAuth(["admin"]);
+  const { error, session } = await requireAuth(["admin"]);
   if (error) {
     return NextResponse.json({ error: error.message }, { status: error.status });
   }
 
   try {
-    const body = await request.json();
+    const { data: body, error: jsonError } = await parseJsonBody(request);
+    if (jsonError) {
+      return NextResponse.json({ error: jsonError }, { status: 400 });
+    }
     const id_produk = Number(body?.id_produk);
     const jumlah_masuk = Number(body?.jumlah_masuk);
     const tanggal_masuk = String(body?.tanggal_masuk || "").trim();
@@ -171,7 +218,7 @@ export async function POST(request) {
     }
 
     const prodRes = await query(
-      `SELECT id_produk, is_active FROM produk WHERE id_produk = $1`,
+      `SELECT id_produk, nama_produk, is_active FROM produk WHERE id_produk = $1`,
       [id_produk]
     );
     if (prodRes.rowCount === 0) {
@@ -187,21 +234,34 @@ export async function POST(request) {
       );
     }
 
-    const res = await query(
-      `INSERT INTO batch_stok (id_produk, jumlah_masuk, stok_tersisa, tanggal_masuk, tanggal_kedaluwarsa)
-       VALUES ($1, $2, $2, $3::date, $4::date)
-       RETURNING
-         id_batch,
-         id_produk,
-         jumlah_masuk,
-         stok_tersisa,
-         TO_CHAR(tanggal_masuk, 'YYYY-MM-DD') AS tanggal_masuk,
-         TO_CHAR(tanggal_kedaluwarsa, 'YYYY-MM-DD') AS tanggal_kedaluwarsa`,
-      [id_produk, jumlah_masuk, tanggal_masuk, tanggal_kedaluwarsa]
-    );
+    const createdBatch = await withTransaction(async (client) => {
+      const res = await client.query(
+        `INSERT INTO batch_stok (id_produk, jumlah_masuk, stok_tersisa, tanggal_masuk, tanggal_kedaluwarsa)
+         VALUES ($1, $2, $2, $3::date, $4::date)
+         RETURNING
+           id_batch,
+           id_produk,
+           jumlah_masuk,
+           stok_tersisa,
+           TO_CHAR(tanggal_masuk, 'YYYY-MM-DD') AS tanggal_masuk,
+           TO_CHAR(tanggal_kedaluwarsa, 'YYYY-MM-DD') AS tanggal_kedaluwarsa`,
+        [id_produk, jumlah_masuk, tanggal_masuk, tanggal_kedaluwarsa]
+      );
+      const batch = res.rows[0];
+      await recordStockMovement(client, {
+        id_batch: batch.id_batch,
+        id_pengguna: session.id_pengguna,
+        jenis_pergerakan: "stok_masuk",
+        perubahan_stok: jumlah_masuk,
+        stok_sebelum: 0,
+        stok_sesudah: jumlah_masuk,
+        catatan: `Stok masuk ${prodRes.rows[0].nama_produk}`,
+      });
+      return batch;
+    });
 
     return NextResponse.json(
-      { message: "Batch stok berhasil ditambahkan.", data: res.rows[0] },
+      { message: "Batch stok berhasil ditambahkan.", data: createdBatch },
       { status: 201 }
     );
   } catch (err) {

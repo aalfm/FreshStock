@@ -137,6 +137,7 @@ export async function GET() {
 
     return NextResponse.json({
       data: {
+        warning_days: EXPIRY_WARNING_DAYS,
         metrics: metricsRes.rows[0],
         low_stock: lowStockRes.rows,
         expiring_soon: expiringRes.rows,

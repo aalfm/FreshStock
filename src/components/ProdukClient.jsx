@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Plus,
   Pencil,
@@ -8,11 +8,12 @@ import {
   Eye,
   Power,
   Search,
-  X,
+  RotateCcw,
 } from "lucide-react";
 import AppShell from "./AppShell";
 import StatusBadge from "./StatusBadge";
 import ConfirmDialog from "./ConfirmDialog";
+import Modal from "./Modal";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
 import { useToast } from "./ToastProvider";
 import { formatRupiah, formatTanggal, getBatchExpiryStatus } from "@/lib/format";
@@ -35,6 +36,7 @@ export default function ProdukClient({ user }) {
 
   const [search, setSearch] = useState("");
   const [filterKategori, setFilterKategori] = useState("");
+  const abortRef = useRef(null);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -58,20 +60,29 @@ export default function ProdukClient({ user }) {
   }, []);
 
   const loadProducts = useCallback(async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
     setError("");
     try {
       const params = new URLSearchParams();
       if (search.trim()) params.set("search", search.trim());
       if (filterKategori) params.set("id_kategori", filterKategori);
-      const res = await fetch(`/api/produk?${params.toString()}`);
+      const res = await fetch(`/api/produk?${params.toString()}`, {
+        signal: controller.signal,
+      });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal memuat produk.");
       setItems(json.data);
     } catch (err) {
+      if (err.name === "AbortError") return;
       setError(err.message);
     } finally {
-      setLoading(false);
+      if (abortRef.current === controller) {
+        setLoading(false);
+      }
     }
   }, [search, filterKategori]);
 
@@ -85,9 +96,12 @@ export default function ProdukClient({ user }) {
   useEffect(() => {
     const timer = setTimeout(() => {
       loadProducts();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [loadProducts]);
+    }, search ? 250 : 0);
+    return () => {
+      clearTimeout(timer);
+      abortRef.current?.abort();
+    };
+  }, [loadProducts, search]);
 
   function openCreate() {
     setEditing(null);
@@ -264,6 +278,19 @@ export default function ProdukClient({ user }) {
             </option>
           ))}
         </select>
+        {(search || filterKategori) && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch("");
+              setFilterKategori("");
+            }}
+            className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-[#E4EAE2] bg-white px-3.5 py-2 text-xs font-semibold text-[#68756B] hover:bg-[#F7F9F5] hover:text-[#1F2D23]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reset
+          </button>
+        )}
       </div>
 
       {/* Table */}
@@ -408,269 +435,238 @@ export default function ProdukClient({ user }) {
       </div>
 
       {/* Modal Tambah/Edit Produk */}
-      {modalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-lg rounded-[16px] border border-[#E4EAE2] bg-white p-6 shadow-md max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-[#1F2D23]">
-                {editing ? "Edit Produk" : "Tambah Produk"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                aria-label="Tutup modal"
-                className="rounded-lg p-1 text-[#68756B] hover:bg-[#F7F9F5]"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSave} className="mt-4 space-y-4">
-              <div>
-                <label className="block text-[13px] font-medium text-[#1F2D23]">
-                  Nama Produk <span className="text-[#D84B45]">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={form.nama_produk}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, nama_produk: e.target.value }))
-                  }
-                  placeholder="Contoh: Jus Jeruk Peras 250ml"
-                  className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[13px] font-medium text-[#1F2D23]">
-                  Kategori <span className="text-[#D84B45]">*</span>
-                </label>
-                <select
-                  required
-                  value={form.id_kategori}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, id_kategori: e.target.value }))
-                  }
-                  className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] bg-white px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-                >
-                  <option value="">Pilih Kategori</option>
-                  {categories.map((c) => (
-                    <option key={c.id_kategori} value={c.id_kategori}>
-                      {c.nama_kategori}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[13px] font-medium text-[#1F2D23]">
-                    Harga Jual (Rp) <span className="text-[#D84B45]">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    step="any"
-                    required
-                    value={form.harga_jual}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, harga_jual: e.target.value }))
-                    }
-                    className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[13px] font-medium text-[#1F2D23]">
-                    Satuan <span className="text-[#D84B45]">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={form.satuan}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, satuan: e.target.value }))
-                    }
-                    placeholder="pcs / botol / kg"
-                    className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[13px] font-medium text-[#1F2D23]">
-                    Stok Minimum <span className="text-[#D84B45]">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    required
-                    value={form.stok_minimum}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, stok_minimum: e.target.value }))
-                    }
-                    className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[13px] font-medium text-[#1F2D23]">
-                  Deskripsi
-                </label>
-                <textarea
-                  rows={2}
-                  value={form.deskripsi}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, deskripsi: e.target.value }))
-                  }
-                  placeholder="Keterangan produk (opsional)"
-                  className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="rounded-[10px] border border-[#E4EAE2] bg-white px-4 py-2 text-sm font-semibold text-[#1F2D23] hover:bg-[#F7F9F5]"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="rounded-[10px] bg-[#2F7D45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#256638] disabled:opacity-60"
-                >
-                  {saving ? "Menyimpan..." : "Simpan"}
-                </button>
-              </div>
-            </form>
+      <Modal
+        open={modalOpen}
+        title={editing ? "Edit Produk" : "Tambah Produk"}
+        onClose={() => setModalOpen(false)}
+        maxWidthClass="max-w-lg"
+        preventClose={saving}
+      >
+        <form onSubmit={handleSave} className="space-y-4">
+          <div>
+            <label className="block text-[13px] font-medium text-[#1F2D23]">
+              Nama Produk <span className="text-[#D84B45]">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={150}
+              value={form.nama_produk}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, nama_produk: e.target.value }))
+              }
+              placeholder="Contoh: Jus Jeruk Peras 250ml"
+              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+            />
           </div>
-        </div>
-      )}
+
+          <div>
+            <label className="block text-[13px] font-medium text-[#1F2D23]">
+              Kategori <span className="text-[#D84B45]">*</span>
+            </label>
+            <select
+              required
+              value={form.id_kategori}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, id_kategori: e.target.value }))
+              }
+              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] bg-white px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+            >
+              <option value="">Pilih Kategori</option>
+              {categories.map((c) => (
+                <option key={c.id_kategori} value={c.id_kategori}>
+                  {c.nama_kategori}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-[13px] font-medium text-[#1F2D23]">
+                Harga Jual (Rp) <span className="text-[#D84B45]">*</span>
+              </label>
+              <input
+                type="number"
+                min="1"
+                step="any"
+                required
+                value={form.harga_jual}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, harga_jual: e.target.value }))
+                }
+                className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-[13px] font-medium text-[#1F2D23]">
+                Satuan <span className="text-[#D84B45]">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={30}
+                value={form.satuan}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, satuan: e.target.value }))
+                }
+                placeholder="pcs / botol / kg"
+                className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-[13px] font-medium text-[#1F2D23]">
+                Stok Minimum <span className="text-[#D84B45]">*</span>
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                required
+                value={form.stok_minimum}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, stok_minimum: e.target.value }))
+                }
+                className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[13px] font-medium text-[#1F2D23]">
+              Deskripsi
+            </label>
+            <textarea
+              rows={2}
+              value={form.deskripsi}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, deskripsi: e.target.value }))
+              }
+              placeholder="Keterangan produk (opsional)"
+              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="rounded-[10px] border border-[#E4EAE2] bg-white px-4 py-2 text-sm font-semibold text-[#1F2D23] hover:bg-[#F7F9F5]"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-[10px] bg-[#2F7D45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#256638] disabled:opacity-60"
+            >
+              {saving ? "Menyimpan..." : "Simpan"}
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Modal Detail Produk & Batch */}
-      {detailData && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-2xl rounded-[16px] border border-[#E4EAE2] bg-white p-6 shadow-md max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-[#1F2D23]">
-                Detail Produk & Daftar Batch
-              </h2>
-              <button
-                type="button"
-                onClick={() => setDetailData(null)}
-                aria-label="Tutup detail"
-                className="rounded-lg p-1 text-[#68756B] hover:bg-[#F7F9F5]"
-              >
-                <X className="h-5 w-5" />
-              </button>
+      <Modal
+        open={Boolean(detailData)}
+        title="Detail Produk & Daftar Batch"
+        onClose={() => setDetailData(null)}
+        maxWidthClass="max-w-2xl"
+      >
+        {detailLoading ? (
+          <LoadingState rows={3} />
+        ) : detailData ? (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-[12px] bg-[#F7F9F5] p-4 text-sm">
+              <div>
+                <p className="text-xs text-[#68756B]">Nama Produk</p>
+                <p className="font-semibold text-[#1F2D23]">
+                  {detailData.nama_produk}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-[#68756B]">Kategori</p>
+                <p className="font-semibold text-[#1F2D23]">
+                  {detailData.nama_kategori}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-[#68756B]">Harga Jual</p>
+                <p className="font-semibold text-[#1F2D23]">
+                  {formatRupiah(detailData.harga_jual)}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-[#68756B]">Stok Layak Jual</p>
+                <p className="font-semibold text-[#2F7D45]">
+                  {detailData.stok_tersedia} {detailData.satuan}
+                </p>
+              </div>
             </div>
 
-            {detailLoading ? (
-              <LoadingState rows={3} />
-            ) : (
-              <div className="mt-4 space-y-4">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-[12px] bg-[#F7F9F5] p-4 text-sm">
-                  <div>
-                    <p className="text-xs text-[#68756B]">Nama Produk</p>
-                    <p className="font-semibold text-[#1F2D23]">
-                      {detailData.nama_produk}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-[#68756B]">Kategori</p>
-                    <p className="font-semibold text-[#1F2D23]">
-                      {detailData.nama_kategori}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-[#68756B]">Harga Jual</p>
-                    <p className="font-semibold text-[#1F2D23]">
-                      {formatRupiah(detailData.harga_jual)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-[#68756B]">Stok Layak Jual</p>
-                    <p className="font-semibold text-[#2F7D45]">
-                      {detailData.stok_tersedia} {detailData.satuan}
-                    </p>
-                  </div>
-                </div>
-
-                <div>
-                  <h3 className="text-sm font-semibold text-[#1F2D23] mb-2">
-                    Daftar Batch Stok (Urutan FEFO)
-                  </h3>
-                  {!detailData.batches || detailData.batches.length === 0 ? (
-                    <p className="text-sm text-[#68756B]">
-                      Belum ada stok masuk untuk produk ini.
-                    </p>
-                  ) : (
-                    <div className="overflow-x-auto rounded-[10px] border border-[#E4EAE2]">
-                      <table className="w-full text-left text-xs sm:text-sm">
-                        <thead className="bg-[#F7F9F5] border-b border-[#E4EAE2] text-[#68756B]">
-                          <tr>
-                            <th className="px-3.5 py-2.5">Batch</th>
-                            <th className="px-3.5 py-2.5 text-right">Masuk</th>
-                            <th className="px-3.5 py-2.5 text-right">Sisa</th>
-                            <th className="px-3.5 py-2.5">Tgl Masuk</th>
-                            <th className="px-3.5 py-2.5">Kedaluwarsa</th>
-                            <th className="px-3.5 py-2.5">Status</th>
+            <div>
+              <h3 className="text-sm font-semibold text-[#1F2D23] mb-2">
+                Daftar Batch Stok (Urutan FEFO)
+              </h3>
+              {!detailData.batches || detailData.batches.length === 0 ? (
+                <p className="text-sm text-[#68756B]">
+                  Belum ada stok masuk untuk produk ini.
+                </p>
+              ) : (
+                <div className="overflow-x-auto rounded-[10px] border border-[#E4EAE2]">
+                  <table className="w-full text-left text-xs sm:text-sm">
+                    <thead className="bg-[#F7F9F5] border-b border-[#E4EAE2] text-[#68756B]">
+                      <tr>
+                        <th className="px-3.5 py-2.5">Batch</th>
+                        <th className="px-3.5 py-2.5 text-right">Masuk</th>
+                        <th className="px-3.5 py-2.5 text-right">Sisa</th>
+                        <th className="px-3.5 py-2.5">Tgl Masuk</th>
+                        <th className="px-3.5 py-2.5">Kedaluwarsa</th>
+                        <th className="px-3.5 py-2.5">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E4EAE2]">
+                      {detailData.batches.map((b) => {
+                        const statusCode =
+                          b.status_batch ||
+                          getBatchExpiryStatus(b.tanggal_kedaluwarsa).code;
+                        return (
+                          <tr key={b.id_batch}>
+                            <td className="px-3.5 py-2.5 font-medium">
+                              #{b.id_batch}
+                            </td>
+                            <td className="px-3.5 py-2.5 text-right">
+                              {b.jumlah_masuk}
+                            </td>
+                            <td className="px-3.5 py-2.5 text-right font-semibold">
+                              {b.stok_tersisa}
+                            </td>
+                            <td className="px-3.5 py-2.5 text-[#68756B]">
+                              {formatTanggal(b.tanggal_masuk)}
+                            </td>
+                            <td className="px-3.5 py-2.5 text-[#1F2D23]">
+                              {formatTanggal(b.tanggal_kedaluwarsa)}
+                            </td>
+                            <td className="px-3.5 py-2.5">
+                              <StatusBadge
+                                variant={
+                                  statusCode === "aman"
+                                    ? "batch_aman"
+                                    : statusCode
+                                }
+                              />
+                            </td>
                           </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#E4EAE2]">
-                          {detailData.batches.map((b) => {
-                            const statusCode =
-                              b.status_batch ||
-                              getBatchExpiryStatus(b.tanggal_kedaluwarsa).code;
-                            return (
-                              <tr key={b.id_batch}>
-                                <td className="px-3.5 py-2.5 font-medium">
-                                  #{b.id_batch}
-                                </td>
-                                <td className="px-3.5 py-2.5 text-right">
-                                  {b.jumlah_masuk}
-                                </td>
-                                <td className="px-3.5 py-2.5 text-right font-semibold">
-                                  {b.stok_tersisa}
-                                </td>
-                                <td className="px-3.5 py-2.5 text-[#68756B]">
-                                  {formatTanggal(b.tanggal_masuk)}
-                                </td>
-                                <td className="px-3.5 py-2.5 text-[#1F2D23]">
-                                  {formatTanggal(b.tanggal_kedaluwarsa)}
-                                </td>
-                                <td className="px-3.5 py-2.5">
-                                  <StatusBadge
-                                    variant={
-                                      statusCode === "aman"
-                                        ? "batch_aman"
-                                        : statusCode
-                                    }
-                                  />
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        ) : null}
+      </Modal>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

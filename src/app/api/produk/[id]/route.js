@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { mapPgError, query } from "@/lib/db";
+import { mapPgError, parseJsonBody, query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { EXPIRY_WARNING_DAYS } from "@/lib/format";
 
@@ -91,7 +91,10 @@ export async function PATCH(request, { params }) {
       );
     }
 
-    const body = await request.json();
+    const { data: body, error: jsonError } = await parseJsonBody(request);
+    if (jsonError) {
+      return NextResponse.json({ error: jsonError }, { status: 400 });
+    }
 
     // Mode toggle status aktif/nonaktif saja
     if (

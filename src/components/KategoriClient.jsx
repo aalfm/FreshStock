@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Plus, Pencil, Trash2, X } from "lucide-react";
+import { Plus, Pencil, Trash2 } from "lucide-react";
 import AppShell from "./AppShell";
 import ConfirmDialog from "./ConfirmDialog";
+import Modal from "./Modal";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
 import { useToast } from "./ToastProvider";
 
@@ -205,72 +206,58 @@ export default function KategoriClient({ user }) {
       </div>
 
       {/* Modal Form */}
-      {modalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-md rounded-[16px] border border-[#E4EAE2] bg-white p-6 shadow-md">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-[#1F2D23]">
-                {editing ? "Edit Kategori" : "Tambah Kategori"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                aria-label="Tutup modal"
-                className="rounded-lg p-1 text-[#68756B] hover:bg-[#F7F9F5]"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <form onSubmit={handleSave} className="mt-4 space-y-4">
-              <div>
-                <label className="block text-[13px] font-medium text-[#1F2D23]">
-                  Nama Kategori <span className="text-[#D84B45]">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={nama}
-                  onChange={(e) => setNama(e.target.value)}
-                  placeholder="Contoh: Minuman Segar"
-                  className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-[13px] font-medium text-[#1F2D23]">
-                  Deskripsi
-                </label>
-                <textarea
-                  rows={3}
-                  value={deskripsi}
-                  onChange={(e) => setDeskripsi(e.target.value)}
-                  placeholder="Keterangan singkat kategori (opsional)"
-                  className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="rounded-[10px] border border-[#E4EAE2] bg-white px-4 py-2 text-sm font-semibold text-[#1F2D23] hover:bg-[#F7F9F5]"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="rounded-[10px] bg-[#2F7D45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#256638] disabled:opacity-60"
-                >
-                  {saving ? "Menyimpan..." : "Simpan"}
-                </button>
-              </div>
-            </form>
+      <Modal
+        open={modalOpen}
+        title={editing ? "Edit Kategori" : "Tambah Kategori"}
+        onClose={() => setModalOpen(false)}
+        maxWidthClass="max-w-md"
+        preventClose={saving}
+      >
+        <form onSubmit={handleSave} className="space-y-4">
+          <div>
+            <label className="block text-[13px] font-medium text-[#1F2D23]">
+              Nama Kategori <span className="text-[#D84B45]">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={100}
+              value={nama}
+              onChange={(e) => setNama(e.target.value)}
+              placeholder="Contoh: Minuman Segar"
+              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+            />
           </div>
-        </div>
-      )}
+          <div>
+            <label className="block text-[13px] font-medium text-[#1F2D23]">
+              Deskripsi
+            </label>
+            <textarea
+              rows={3}
+              value={deskripsi}
+              onChange={(e) => setDeskripsi(e.target.value)}
+              placeholder="Keterangan singkat kategori (opsional)"
+              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="rounded-[10px] border border-[#E4EAE2] bg-white px-4 py-2 text-sm font-semibold text-[#1F2D23] hover:bg-[#F7F9F5]"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-[10px] bg-[#2F7D45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#256638] disabled:opacity-60"
+            >
+              {saving ? "Menyimpan..." : "Simpan"}
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

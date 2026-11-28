@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { mapPgError, query } from "@/lib/db";
+import { mapPgError, parseJsonBody, query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 
 export async function PATCH(request, { params }) {
@@ -18,7 +18,10 @@ export async function PATCH(request, { params }) {
       );
     }
 
-    const body = await request.json();
+    const { data: body, error: jsonError } = await parseJsonBody(request);
+    if (jsonError) {
+      return NextResponse.json({ error: jsonError }, { status: 400 });
+    }
     const nama_pelanggan = String(body?.nama_pelanggan || "").trim();
     const no_hp = body?.no_hp ? String(body.no_hp).trim() : null;
     const alamat = body?.alamat ? String(body.alamat).trim() : null;

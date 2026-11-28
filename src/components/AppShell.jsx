@@ -13,6 +13,8 @@ import {
   ShoppingCart,
   ReceiptText,
   BarChart3,
+  History,
+  UserCog,
   LogOut,
   Menu,
   X,
@@ -64,6 +66,12 @@ const MENU_ITEMS = [
     roles: ["admin"],
   },
   {
+    href: "/riwayat-stok",
+    label: "Riwayat Stok",
+    icon: History,
+    roles: ["admin"],
+  },
+  {
     href: "/pelanggan",
     label: "Pelanggan",
     icon: Users,
@@ -73,6 +81,12 @@ const MENU_ITEMS = [
     href: "/laporan",
     label: "Laporan",
     icon: BarChart3,
+    roles: ["admin"],
+  },
+  {
+    href: "/pengguna",
+    label: "Pengguna",
+    icon: UserCog,
     roles: ["admin"],
   },
 ];
@@ -193,13 +207,13 @@ export default function AppShell({
   return (
     <div className="flex min-h-screen bg-[#F7F9F5]">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
+      <aside className="no-print hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
         {sidebarContent}
       </aside>
 
       {/* Mobile / Tablet Drawer */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div className="no-print fixed inset-0 z-50 flex lg:hidden">
           <div
             className="fixed inset-0 bg-black/40"
             onClick={() => setDrawerOpen(false)}
@@ -213,7 +227,7 @@ export default function AppShell({
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Topbar */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-[#E4EAE2] bg-white/95 backdrop-blur px-4 py-3 sm:px-6 lg:px-8">
+        <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-[#E4EAE2] bg-white/95 backdrop-blur px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"

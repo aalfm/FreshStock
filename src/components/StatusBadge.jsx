@@ -46,6 +46,36 @@ const BADGE_MAP = {
     className: "bg-[#F2F4F1] text-[#68756B] border-[#E4EAE2]",
     Icon: XCircle,
   },
+  aktif: {
+    label: "Aktif",
+    className: "bg-[#EAF4E8] text-[#27834A] border-[#C6E3C2]",
+    Icon: CheckCircle2,
+  },
+  stok_masuk: {
+    label: "Stok Masuk",
+    className: "bg-[#EAF4E8] text-[#27834A] border-[#C6E3C2]",
+    Icon: CheckCircle2,
+  },
+  penjualan: {
+    label: "Penjualan",
+    className: "bg-[#EDF4FB] text-[#3D7DB8] border-[#C3DCF2]",
+    Icon: CheckCircle2,
+  },
+  pembatalan: {
+    label: "Pembatalan",
+    className: "bg-[#FEF6E7] text-[#B87410] border-[#F6DFB3]",
+    Icon: AlertTriangle,
+  },
+  pemusnahan: {
+    label: "Pemusnahan",
+    className: "bg-[#FDECEC] text-[#D84B45] border-[#F6C5C3]",
+    Icon: XCircle,
+  },
+  penyesuaian: {
+    label: "Penyesuaian",
+    className: "bg-[#F2F4F1] text-[#1F2D23] border-[#E4EAE2]",
+    Icon: Clock,
+  },
 };
 
 export default function StatusBadge({ variant, labelOverride }) {

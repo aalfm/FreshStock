@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { AlertTriangle, X } from "lucide-react";
 
 export default function ConfirmDialog({
@@ -13,6 +14,17 @@ export default function ConfirmDialog({
   onConfirm,
   onCancel,
 }) {
+  useEffect(() => {
+    if (!open) return;
+    function handleKeyDown(e) {
+      if (e.key === "Escape" && !loading) {
+        onCancel?.();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, loading, onCancel]);
+
   if (!open) return null;
 
   return (
@@ -21,6 +33,11 @@ export default function ConfirmDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !loading) {
+          onCancel?.();
+        }
+      }}
     >
       <div className="w-full max-w-md rounded-[16px] border border-[#E4EAE2] bg-white p-6 shadow-md">
         <div className="flex items-start justify-between gap-3">

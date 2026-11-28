@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BarChart3, ReceiptText, ShoppingBag, Wallet } from "lucide-react";
+import { BarChart3, Download, ReceiptText, ShoppingBag, Wallet } from "lucide-react";
 import AppShell from "./AppShell";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
 import { formatRupiah, formatTanggal, getLocalDateString } from "@/lib/format";
+import { downloadCsv } from "@/lib/csv";
 
 export default function LaporanClient({ user }) {
   const [dateFrom, setDateFrom] = useState(() => {
@@ -48,11 +49,50 @@ export default function LaporanClient({ user }) {
     ...(data?.daily_sales || []).map((d) => Number(d.pendapatan || 0))
   );
 
+  function handleExportCsv() {
+    if (!data) return;
+    const headers = [
+      "Tipe",
+      "Tanggal / Produk",
+      "Kategori",
+      "Jumlah Transaksi / Unit Terjual",
+      "Pendapatan (Rp)",
+    ];
+    const rows = [
+      ...(data.daily_sales || []).map((d) => [
+        "Penjualan Harian",
+        d.tanggal,
+        "-",
+        d.jumlah_transaksi,
+        d.pendapatan,
+      ]),
+      ...(data.top_products || []).map((p) => [
+        "Produk Terlaris",
+        p.nama_produk,
+        p.nama_kategori,
+        `${p.total_terjual} ${p.satuan}`,
+        p.total_pendapatan,
+      ]),
+    ];
+    downloadCsv(`laporan-penjualan-${dateFrom}-sd-${dateTo}.csv`, headers, rows);
+  }
+
   return (
     <AppShell
       user={user}
       title="Laporan Penjualan"
       description="Ringkasan pendapatan dan produk terlaris dari transaksi berstatus berhasil."
+      actions={
+        <button
+          type="button"
+          disabled={!data || loading}
+          onClick={handleExportCsv}
+          className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#E4EAE2] bg-white px-3.5 py-2 text-sm font-semibold text-[#1F2D23] hover:bg-[#F7F9F5] disabled:opacity-50"
+        >
+          <Download className="h-4 w-4 text-[#2F7D45]" />
+          <span>Unduh CSV</span>
+        </button>
+      }
     >
       {/* Filter Rentang Tanggal */}
       <div className="mb-5 flex flex-wrap items-end gap-3 rounded-[14px] border border-[#E4EAE2] bg-white p-4">

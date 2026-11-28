@@ -2,6 +2,7 @@
 -- Mengacu pada schema (2).md & prd (2).md (tanpa ORM)
 
 -- Hapus tabel jika ingin reset bersih (urutan anak -> induk)
+DROP TABLE IF EXISTS riwayat_stok CASCADE;
 DROP TABLE IF EXISTS detail_transaksi CASCADE;
 DROP TABLE IF EXISTS batch_stok CASCADE;
 DROP TABLE IF EXISTS transaksi CASCADE;
@@ -71,6 +72,8 @@ CREATE TABLE transaksi (
     tanggal_transaksi TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     total_harga NUMERIC(14, 2) NOT NULL DEFAULT 0,
     metode_pembayaran VARCHAR(30) NOT NULL,
+    uang_dibayar NUMERIC(14, 2),
+    kembalian NUMERIC(14, 2),
     status VARCHAR(20) NOT NULL,
 
     CONSTRAINT fk_transaksi_pelanggan
@@ -180,3 +183,41 @@ CREATE INDEX idx_detail_transaksi_header
 
 CREATE INDEX idx_detail_batch
     ON detail_transaksi(id_batch);
+
+-- 7. Tabel riwayat_stok (audit log pergerakan stok per batch)
+CREATE TABLE riwayat_stok (
+    id_riwayat BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id_batch BIGINT NOT NULL,
+    id_pengguna BIGINT,
+    jenis_pergerakan VARCHAR(30) NOT NULL,
+    perubahan_stok INTEGER NOT NULL,
+    stok_sebelum INTEGER NOT NULL,
+    stok_sesudah INTEGER NOT NULL,
+    referensi_id BIGINT,
+    catatan TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_riwayat_batch
+        FOREIGN KEY (id_batch)
+        REFERENCES batch_stok(id_batch)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+
+    CONSTRAINT fk_riwayat_pengguna
+        FOREIGN KEY (id_pengguna)
+        REFERENCES pengguna(id_pengguna)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL,
+
+    CONSTRAINT chk_riwayat_jenis
+        CHECK (jenis_pergerakan IN ('stok_masuk', 'penjualan', 'pembatalan', 'pemusnahan', 'penyesuaian')),
+
+    CONSTRAINT chk_riwayat_stok_sesudah
+        CHECK (stok_sesudah >= 0)
+);
+
+CREATE INDEX idx_riwayat_stok_batch
+    ON riwayat_stok(id_batch);
+
+CREATE INDEX idx_riwayat_stok_created
+    ON riwayat_stok(created_at DESC);

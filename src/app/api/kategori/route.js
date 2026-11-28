@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { mapPgError, query } from "@/lib/db";
+import { mapPgError, parseJsonBody, query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 
 export async function GET() {
@@ -37,7 +37,10 @@ export async function POST(request) {
   }
 
   try {
-    const body = await request.json();
+    const { data: body, error: jsonError } = await parseJsonBody(request);
+    if (jsonError) {
+      return NextResponse.json({ error: jsonError }, { status: 400 });
+    }
     const nama_kategori = String(body?.nama_kategori || "").trim();
     const deskripsi = body?.deskripsi ? String(body.deskripsi).trim() : null;
 

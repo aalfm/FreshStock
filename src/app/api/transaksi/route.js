@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
-import { mapPgError, query } from "@/lib/db";
+import { mapPgError, parseJsonBody, parsePagination, query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { BusinessError, createSaleTransaction } from "@/lib/fefo";
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function GET(request) {
   const { error, session } = await requireAuth(["admin", "kasir"]);
@@ -15,11 +17,12 @@ export async function GET(request) {
     const status = searchParams.get("status");
     const dateFrom = searchParams.get("date_from");
     const dateTo = searchParams.get("date_to");
+    const { page, limit, offset } = parsePagination(searchParams, 20, 100);
 
     const conditions = [];
     const params = [];
 
-    // Kasir hanya melihat transaksi yang dibuat olehnya atau transaksi hari ini
+    // Kasir hanya melihat transaksi yang dibuat olehnya
     if (session.peran === "kasir") {
       params.push(session.id_pengguna);
       conditions.push(`t.id_pengguna = $${params.length}`);
@@ -47,9 +50,8 @@ export async function GET(request) {
       params.push(status);
       conditions.push(`t.status = $${params.length}`);
     }
-    const isoDateRe = /^\d{4}-\d{2}-\d{2}$/;
     if (dateFrom) {
-      if (!isoDateRe.test(dateFrom)) {
+      if (!ISO_DATE_RE.test(dateFrom)) {
         return NextResponse.json(
           { error: "Format tanggal awal tidak valid." },
           { status: 400 }
@@ -59,7 +61,7 @@ export async function GET(request) {
       conditions.push(`t.tanggal_transaksi::date >= $${params.length}::date`);
     }
     if (dateTo) {
-      if (!isoDateRe.test(dateTo)) {
+      if (!ISO_DATE_RE.test(dateTo)) {
         return NextResponse.json(
           { error: "Format tanggal akhir tidak valid." },
           { status: 400 }
@@ -72,6 +74,16 @@ export async function GET(request) {
     const whereClause =
       conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
+    const countRes = await query(
+      `SELECT COUNT(*)::int AS total
+       FROM transaksi t
+       LEFT JOIN pelanggan pel ON pel.id_pelanggan = t.id_pelanggan
+       ${whereClause}`,
+      params
+    );
+    const total = countRes.rows[0]?.total || 0;
+
+    const listParams = [...params, limit, offset];
     const res = await query(
       `SELECT
          t.id_transaksi,
@@ -82,6 +94,8 @@ export async function GET(request) {
          t.tanggal_transaksi,
          t.total_harga,
          t.metode_pembayaran,
+         t.uang_dibayar,
+         t.kembalian,
          t.status,
          COUNT(dt.id_detail)::int AS jumlah_baris,
          COALESCE(SUM(dt.jumlah), 0)::int AS total_unit
@@ -93,13 +107,22 @@ export async function GET(request) {
        GROUP BY
          t.id_transaksi, t.id_pelanggan, pel.nama_pelanggan,
          t.id_pengguna, pgn.nama_lengkap,
-         t.tanggal_transaksi, t.total_harga, t.metode_pembayaran, t.status
+         t.tanggal_transaksi, t.total_harga, t.metode_pembayaran,
+         t.uang_dibayar, t.kembalian, t.status
        ORDER BY t.tanggal_transaksi DESC, t.id_transaksi DESC
-       LIMIT 100`,
-      params
+       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      listParams
     );
 
-    return NextResponse.json({ data: res.rows });
+    return NextResponse.json({
+      data: res.rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        total_pages: Math.max(1, Math.ceil(total / limit)),
+      },
+    });
   } catch (err) {
     console.error("GET /api/transaksi error:", err);
     return NextResponse.json(
@@ -116,11 +139,15 @@ export async function POST(request) {
   }
 
   try {
-    const body = await request.json();
+    const { data: body, error: jsonError } = await parseJsonBody(request);
+    if (jsonError) {
+      return NextResponse.json({ error: jsonError }, { status: 400 });
+    }
     const result = await createSaleTransaction({
       id_pelanggan: body?.id_pelanggan ?? null,
       id_pengguna: session.id_pengguna,
       metode_pembayaran: body?.metode_pembayaran,
+      uang_dibayar: body?.uang_dibayar ?? null,
       items: body?.items,
     });
 

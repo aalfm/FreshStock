@@ -34,3 +34,29 @@ body {
   outline: 2px solid var(--fs-primary);
   outline-offset: 2px;
 }
+
+/* Aturan cetak struk transaksi POS & Riwayat Transaksi */
+@media print {
+  body {
+    background-color: #ffffff !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-receipt-overlay {
+    position: static !important;
+    background: transparent !important;
+    padding: 0 !important;
+  }
+
+  .print-receipt-card {
+    box-shadow: none !important;
+    border: none !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+}

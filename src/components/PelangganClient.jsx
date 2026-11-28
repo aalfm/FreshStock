@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Plus, Pencil, Trash2, Search, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Plus, Pencil, Trash2, Search, RotateCcw } from "lucide-react";
 import AppShell from "./AppShell";
 import ConfirmDialog from "./ConfirmDialog";
+import Modal from "./Modal";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
 import { useToast } from "./ToastProvider";
 
@@ -13,6 +14,7 @@ export default function PelangganClient({ user }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const abortRef = useRef(null);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -25,28 +27,40 @@ export default function PelangganClient({ user }) {
   const [deleting, setDeleting] = useState(false);
 
   const loadData = useCallback(async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
     setError("");
     try {
       const params = new URLSearchParams();
       if (search.trim()) params.set("search", search.trim());
-      const res = await fetch(`/api/pelanggan?${params.toString()}`);
+      const res = await fetch(`/api/pelanggan?${params.toString()}`, {
+        signal: controller.signal,
+      });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal memuat pelanggan.");
       setItems(json.data);
     } catch (err) {
+      if (err.name === "AbortError") return;
       setError(err.message);
     } finally {
-      setLoading(false);
+      if (abortRef.current === controller) {
+        setLoading(false);
+      }
     }
   }, [search]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       loadData();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [loadData]);
+    }, search ? 250 : 0);
+    return () => {
+      clearTimeout(timer);
+      abortRef.current?.abort();
+    };
+  }, [loadData, search]);
 
   function openCreate() {
     setEditing(null);
@@ -139,15 +153,27 @@ export default function PelangganClient({ user }) {
         </button>
       }
     >
-      <div className="mb-4 relative max-w-md">
-        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#68756B]" />
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Cari nama atau nomor HP..."
-          className="w-full rounded-[10px] border border-[#E4EAE2] bg-white pl-10 pr-4 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-        />
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#68756B]" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari nama atau nomor HP..."
+            className="w-full rounded-[10px] border border-[#E4EAE2] bg-white pl-10 pr-4 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+          />
+        </div>
+        {search && (
+          <button
+            type="button"
+            onClick={() => setSearch("")}
+            className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#E4EAE2] bg-white px-3 py-2 text-xs font-semibold text-[#68756B] hover:bg-[#F7F9F5] hover:text-[#1F2D23]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reset
+          </button>
+        )}
       </div>
 
       <div className="rounded-[14px] border border-[#E4EAE2] bg-white overflow-hidden">
@@ -229,86 +255,71 @@ export default function PelangganClient({ user }) {
         )}
       </div>
 
-      {modalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-md rounded-[16px] border border-[#E4EAE2] bg-white p-6 shadow-md">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-[#1F2D23]">
-                {editing ? "Edit Pelanggan" : "Tambah Pelanggan"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                aria-label="Tutup modal"
-                className="rounded-lg p-1 text-[#68756B] hover:bg-[#F7F9F5]"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <form onSubmit={handleSave} className="mt-4 space-y-4">
-              <div>
-                <label className="block text-[13px] font-medium text-[#1F2D23]">
-                  Nama Pelanggan <span className="text-[#D84B45]">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  maxLength={150}
-                  value={nama}
-                  onChange={(e) => setNama(e.target.value)}
-                  placeholder="Contoh: Warung Bu Tini"
-                  className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-[13px] font-medium text-[#1F2D23]">
-                  Nomor HP
-                </label>
-                <input
-                  type="text"
-                  maxLength={20}
-                  value={noHp}
-                  onChange={(e) => setNoHp(e.target.value)}
-                  placeholder="0812xxxxxxxx"
-                  className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-[13px] font-medium text-[#1F2D23]">
-                  Alamat
-                </label>
-                <textarea
-                  rows={2}
-                  value={alamat}
-                  onChange={(e) => setAlamat(e.target.value)}
-                  placeholder="Alamat lengkap (opsional)"
-                  className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="rounded-[10px] border border-[#E4EAE2] bg-white px-4 py-2 text-sm font-semibold text-[#1F2D23] hover:bg-[#F7F9F5]"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="rounded-[10px] bg-[#2F7D45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#256638] disabled:opacity-60"
-                >
-                  {saving ? "Menyimpan..." : "Simpan"}
-                </button>
-              </div>
-            </form>
+      <Modal
+        open={modalOpen}
+        title={editing ? "Edit Pelanggan" : "Tambah Pelanggan"}
+        onClose={() => setModalOpen(false)}
+        maxWidthClass="max-w-md"
+        preventClose={saving}
+      >
+        <form onSubmit={handleSave} className="space-y-4">
+          <div>
+            <label className="block text-[13px] font-medium text-[#1F2D23]">
+              Nama Pelanggan <span className="text-[#D84B45]">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={150}
+              value={nama}
+              onChange={(e) => setNama(e.target.value)}
+              placeholder="Contoh: Warung Bu Tini"
+              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+            />
           </div>
-        </div>
-      )}
+          <div>
+            <label className="block text-[13px] font-medium text-[#1F2D23]">
+              Nomor HP
+            </label>
+            <input
+              type="text"
+              maxLength={20}
+              value={noHp}
+              onChange={(e) => setNoHp(e.target.value)}
+              placeholder="0812xxxxxxxx"
+              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-[13px] font-medium text-[#1F2D23]">
+              Alamat
+            </label>
+            <textarea
+              rows={2}
+              value={alamat}
+              onChange={(e) => setAlamat(e.target.value)}
+              placeholder="Alamat lengkap (opsional)"
+              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="rounded-[10px] border border-[#E4EAE2] bg-white px-4 py-2 text-sm font-semibold text-[#1F2D23] hover:bg-[#F7F9F5]"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-[10px] bg-[#2F7D45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#256638] disabled:opacity-60"
+            >
+              {saving ? "Menyimpan..." : "Simpan"}
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

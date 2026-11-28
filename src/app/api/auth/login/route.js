@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
-import { query } from "@/lib/db";
+import { parseJsonBody, query } from "@/lib/db";
 import { setSessionCookie, verifyPassword } from "@/lib/auth";
 
 export async function POST(request) {
   try {
-    const body = await request.json();
+    const { data: body, error: jsonError } = await parseJsonBody(request);
+    if (jsonError) {
+      return NextResponse.json({ error: jsonError }, { status: 400 });
+    }
     const username = String(body?.username || "").trim();
     const password = String(body?.password || "");
 

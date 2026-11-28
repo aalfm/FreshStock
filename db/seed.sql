@@ -65,4 +65,21 @@ INSERT INTO detail_transaksi (id_transaksi, id_batch, jumlah, harga_satuan, subt
 (2, 6, 2, 16000.00, 32000.00),
 (3, 7, 5, 28000.00, 140000.00);
 
+INSERT INTO riwayat_stok (id_batch, id_pengguna, jenis_pergerakan, perubahan_stok, stok_sebelum, stok_sesudah, referensi_id, catatan) VALUES
+(1, 1, 'stok_masuk', 20, 0, 20, NULL, 'Stok masuk awal Jus Jeruk Peras'),
+(2, 1, 'stok_masuk', 24, 0, 24, NULL, 'Stok masuk tambahan Jus Jeruk Peras'),
+(3, 1, 'stok_masuk', 15, 0, 15, NULL, 'Stok masuk Kopi Susu Gula Aren'),
+(4, 1, 'stok_masuk', 10, 0, 10, NULL, 'Stok masuk Roti Tawar Gandum'),
+(5, 1, 'stok_masuk', 12, 0, 12, NULL, 'Stok masuk baru Roti Tawar Gandum'),
+(6, 1, 'stok_masuk', 20, 0, 20, NULL, 'Stok masuk Croissant Butter'),
+(7, 1, 'stok_masuk', 16, 0, 16, NULL, 'Stok masuk Susu Segar Pasteurisasi'),
+(8, 1, 'stok_masuk', 30, 0, 30, NULL, 'Stok masuk Yogurt Stroberi'),
+(9, 1, 'stok_masuk', 40, 0, 40, NULL, 'Stok masuk Keripik Pisang Cokelat'),
+(10, 1, 'stok_masuk', 25, 0, 25, NULL, 'Stok masuk Kacang Mete Panggang'),
+(1, 2, 'penjualan', -5, 13, 8, 1, 'Penjualan TRX-0001'),
+(9, 2, 'penjualan', -4, 39, 35, 1, 'Penjualan TRX-0001'),
+(3, 2, 'penjualan', -3, 9, 6, 2, 'Penjualan TRX-0002'),
+(6, 2, 'penjualan', -2, 18, 16, 2, 'Penjualan TRX-0002'),
+(7, 1, 'penjualan', -5, 13, 8, 3, 'Penjualan TRX-0003');
+
 COMMIT;

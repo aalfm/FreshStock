@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { query } from "@/lib/db";
+import { parseJsonBody, query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { BusinessError, cancelSaleTransaction } from "@/lib/fefo";
 
@@ -30,6 +30,8 @@ export async function GET(_request, { params }) {
          t.tanggal_transaksi,
          t.total_harga,
          t.metode_pembayaran,
+         t.uang_dibayar,
+         t.kembalian,
          t.status
        FROM transaksi t
        LEFT JOIN pelanggan pel ON pel.id_pelanggan = t.id_pelanggan
@@ -92,14 +94,17 @@ export async function GET(_request, { params }) {
 }
 
 export async function PATCH(request, { params }) {
-  const { error } = await requireAuth(["admin"]);
+  const { error, session } = await requireAuth(["admin"]);
   if (error) {
     return NextResponse.json({ error: error.message }, { status: error.status });
   }
 
   try {
     const { id } = await params;
-    const body = await request.json();
+    const { data: body, error: jsonError } = await parseJsonBody(request);
+    if (jsonError) {
+      return NextResponse.json({ error: jsonError }, { status: 400 });
+    }
     if (body?.action !== "cancel") {
       return NextResponse.json(
         { error: "Aksi tidak dikenali." },
@@ -107,7 +112,7 @@ export async function PATCH(request, { params }) {
       );
     }
 
-    const updated = await cancelSaleTransaction(id);
+    const updated = await cancelSaleTransaction(id, session.id_pengguna);
     return NextResponse.json({
       message:
         "Transaksi berhasil dibatalkan dan stok dikembalikan ke batch asal.",

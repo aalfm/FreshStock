@@ -15,10 +15,11 @@ function createPool() {
   });
 }
 
-export const pool = globalForPg.__freshstockPgPool ?? createPool();
-
-if (process.env.NODE_ENV !== "production") {
-  globalForPg.__freshstockPgPool = pool;
+export function getPool() {
+  if (!globalForPg.__freshstockPgPool) {
+    globalForPg.__freshstockPgPool = createPool();
+  }
+  return globalForPg.__freshstockPgPool;
 }
 
 /**
@@ -27,7 +28,7 @@ if (process.env.NODE_ENV !== "production") {
  * @param {any[]} [params]
  */
 export async function query(text, params = []) {
-  return pool.query(text, params);
+  return getPool().query(text, params);
 }
 
 /**
@@ -37,7 +38,7 @@ export async function query(text, params = []) {
  * @returns {Promise<T>}
  */
 export async function withTransaction(callback) {
-  const client = await pool.connect();
+  const client = await getPool().connect();
   try {
     await client.query("BEGIN");
     const result = await callback(client);
@@ -53,6 +54,37 @@ export async function withTransaction(callback) {
   } finally {
     client.release();
   }
+}
+
+/**
+ * Membaca body JSON secara aman, mengembalikan error 400 jika format JSON tidak valid.
+ */
+export async function parseJsonBody(request) {
+  try {
+    const data = await request.json();
+    return { data, error: null };
+  } catch {
+    return { data: null, error: "Format body JSON tidak valid." };
+  }
+}
+
+/**
+ * Mem-parsing parameter paginasi (page & limit) dari URLSearchParams.
+ */
+export function parsePagination(
+  searchParams,
+  defaultLimit = 20,
+  maxLimit = 100
+) {
+  const rawPage = Number(searchParams.get("page") || 1);
+  const rawLimit = Number(searchParams.get("limit") || defaultLimit);
+  const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+  const limit =
+    Number.isInteger(rawLimit) && rawLimit > 0
+      ? Math.min(rawLimit, maxLimit)
+      : defaultLimit;
+  const offset = (page - 1) * limit;
+  return { page, limit, offset };
 }
 
 /**

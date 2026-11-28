@@ -158,7 +158,7 @@ export default function DashboardClient({ user }) {
                 <div className="flex items-center gap-2">
                   <Clock className="h-5 w-5 text-[#D99122]" />
                   <h2 className="text-base font-semibold text-[#1F2D23]">
-                    Batch Mendekati Kedaluwarsa (≤ 7 Hari)
+                    Batch Mendekati Kedaluwarsa (≤ {data.warning_days ?? 7} Hari)
                   </h2>
                 </div>
                 <Link
@@ -170,7 +170,8 @@ export default function DashboardClient({ user }) {
               </div>
               {data.expiring_soon.length === 0 ? (
                 <p className="mt-4 text-sm text-[#68756B]">
-                  Tidak ada batch yang mendekati kedaluwarsa dalam 7 hari ke depan.
+                  Tidak ada batch yang mendekati kedaluwarsa dalam{" "}
+                  {data.warning_days ?? 7} hari ke depan.
                 </p>
               ) : (
                 <div className="mt-4 space-y-2.5">
