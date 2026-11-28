@@ -86,12 +86,9 @@ export default function InventoriClient({ user, initialStatus = "" }) {
       setItems(json.data);
       setSummary(json.summary);
       setPagination(json.pagination || null);
-      if (
-        json.pagination &&
-        json.pagination.total_pages > 0 &&
-        page > json.pagination.total_pages
-      ) {
-        setPage(json.pagination.total_pages);
+      if (json.pagination && json.pagination.total_pages > 0) {
+        const maxPages = json.pagination.total_pages;
+        setPage((prev) => (prev > maxPages ? maxPages : prev));
       }
     } catch (err) {
       if (err.name === "AbortError") return;
