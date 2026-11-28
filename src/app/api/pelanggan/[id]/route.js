@@ -1,0 +1,114 @@
+import { NextResponse } from "next/server";
+import { mapPgError, query } from "@/lib/db";
+import { requireAuth } from "@/lib/auth";
+
+export async function PATCH(request, { params }) {
+  const { error } = await requireAuth(["admin"]);
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: error.status });
+  }
+
+  try {
+    const { id } = await params;
+    const idPelanggan = Number(id);
+    if (!Number.isInteger(idPelanggan) || idPelanggan <= 0) {
+      return NextResponse.json(
+        { error: "ID pelanggan tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    const body = await request.json();
+    const nama_pelanggan = String(body?.nama_pelanggan || "").trim();
+    const no_hp = body?.no_hp ? String(body.no_hp).trim() : null;
+    const alamat = body?.alamat ? String(body.alamat).trim() : null;
+
+    if (!nama_pelanggan) {
+      return NextResponse.json(
+        { error: "Nama pelanggan wajib diisi." },
+        { status: 400 }
+      );
+    }
+
+    const res = await query(
+      `UPDATE pelanggan
+       SET nama_pelanggan = $1, no_hp = $2, alamat = $3
+       WHERE id_pelanggan = $4
+       RETURNING id_pelanggan, nama_pelanggan, no_hp, alamat`,
+      [nama_pelanggan, no_hp, alamat, idPelanggan]
+    );
+
+    if (res.rowCount === 0) {
+      return NextResponse.json(
+        { error: "Pelanggan tidak ditemukan." },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({
+      message: "Data pelanggan berhasil diperbarui.",
+      data: res.rows[0],
+    });
+  } catch (err) {
+    const mapped = mapPgError(err);
+    if (mapped) {
+      return NextResponse.json(
+        { error: mapped.message },
+        { status: mapped.status }
+      );
+    }
+    console.error("PATCH /api/pelanggan/[id] error:", err);
+    return NextResponse.json(
+      { error: "Gagal memperbarui data pelanggan." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(_request, { params }) {
+  const { error } = await requireAuth(["admin"]);
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: error.status });
+  }
+
+  try {
+    const { id } = await params;
+    const idPelanggan = Number(id);
+    if (!Number.isInteger(idPelanggan) || idPelanggan <= 0) {
+      return NextResponse.json(
+        { error: "ID pelanggan tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    const res = await query(
+      `DELETE FROM pelanggan WHERE id_pelanggan = $1 RETURNING id_pelanggan`,
+      [idPelanggan]
+    );
+
+    if (res.rowCount === 0) {
+      return NextResponse.json(
+        { error: "Pelanggan tidak ditemukan." },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({ message: "Pelanggan berhasil dihapus." });
+  } catch (err) {
+    const mapped = mapPgError(err);
+    if (mapped) {
+      return NextResponse.json(
+        {
+          error:
+            "Pelanggan tidak dapat dihapus karena sudah memiliki riwayat transaksi.",
+        },
+        { status: 409 }
+      );
+    }
+    console.error("DELETE /api/pelanggan/[id] error:", err);
+    return NextResponse.json(
+      { error: "Gagal menghapus pelanggan." },
+      { status: 500 }
+    );
+  }
+}
