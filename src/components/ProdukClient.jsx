@@ -137,12 +137,17 @@ export default function ProdukClient({ user }) {
       showToast("Kategori produk wajib dipilih.", "warning");
       return;
     }
-    if (Number(form.harga_jual) <= 0) {
+    if (!Number.isFinite(Number(form.harga_jual)) || Number(form.harga_jual) <= 0) {
       showToast("Harga jual harus lebih besar dari nol.", "warning");
       return;
     }
-    if (Number(form.stok_minimum) < 0) {
-      showToast("Batas minimum stok tidak boleh negatif.", "warning");
+    if (!form.satuan.trim()) {
+      showToast("Satuan produk wajib diisi.", "warning");
+      return;
+    }
+    const stokMin = Number(form.stok_minimum || 0);
+    if (!Number.isInteger(stokMin) || stokMin < 0) {
+      showToast("Batas minimum stok harus bilangan bulat >= 0.", "warning");
       return;
     }
 
@@ -470,7 +475,7 @@ export default function ProdukClient({ user }) {
                   <input
                     type="number"
                     min="1"
-                    step="100"
+                    step="any"
                     required
                     value={form.harga_jual}
                     onChange={(e) =>
@@ -501,6 +506,7 @@ export default function ProdukClient({ user }) {
                   <input
                     type="number"
                     min="0"
+                    step="1"
                     required
                     value={form.stok_minimum}
                     onChange={(e) =>
@@ -623,9 +629,9 @@ export default function ProdukClient({ user }) {
                         </thead>
                         <tbody className="divide-y divide-[#E4EAE2]">
                           {detailData.batches.map((b) => {
-                            const st = getBatchExpiryStatus(
-                              b.tanggal_kedaluwarsa
-                            );
+                            const statusCode =
+                              b.status_batch ||
+                              getBatchExpiryStatus(b.tanggal_kedaluwarsa).code;
                             return (
                               <tr key={b.id_batch}>
                                 <td className="px-3.5 py-2.5 font-medium">
@@ -646,9 +652,9 @@ export default function ProdukClient({ user }) {
                                 <td className="px-3.5 py-2.5">
                                   <StatusBadge
                                     variant={
-                                      st.code === "aman"
+                                      statusCode === "aman"
                                         ? "batch_aman"
-                                        : st.code
+                                        : statusCode
                                     }
                                   />
                                 </td>

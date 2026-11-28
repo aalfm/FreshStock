@@ -63,8 +63,8 @@ export async function GET(_request, { params }) {
          p.id_produk,
          p.nama_produk,
          p.satuan,
-         bs.tanggal_masuk,
-         bs.tanggal_kedaluwarsa,
+         TO_CHAR(bs.tanggal_masuk, 'YYYY-MM-DD') AS tanggal_masuk,
+         TO_CHAR(bs.tanggal_kedaluwarsa, 'YYYY-MM-DD') AS tanggal_kedaluwarsa,
          dt.jumlah,
          dt.harga_satuan,
          dt.subtotal

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { mapPgError, query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
+import { EXPIRY_WARNING_DAYS } from "@/lib/format";
 
 export async function GET(_request, { params }) {
   const { error } = await requireAuth(["admin", "kasir"]);
@@ -42,11 +43,21 @@ export async function GET(_request, { params }) {
     }
 
     const batchRes = await query(
-      `SELECT id_batch, jumlah_masuk, stok_tersisa, tanggal_masuk, tanggal_kedaluwarsa
+      `SELECT
+         id_batch,
+         jumlah_masuk,
+         stok_tersisa,
+         TO_CHAR(tanggal_masuk, 'YYYY-MM-DD') AS tanggal_masuk,
+         TO_CHAR(tanggal_kedaluwarsa, 'YYYY-MM-DD') AS tanggal_kedaluwarsa,
+         CASE
+           WHEN tanggal_kedaluwarsa < CURRENT_DATE THEN 'kedaluwarsa'
+           WHEN tanggal_kedaluwarsa <= CURRENT_DATE + ($2 || ' days')::interval THEN 'mendekati'
+           ELSE 'aman'
+         END AS status_batch
        FROM batch_stok
        WHERE id_produk = $1
        ORDER BY tanggal_kedaluwarsa ASC, tanggal_masuk ASC`,
-      [idProduk]
+      [idProduk, EXPIRY_WARNING_DAYS]
     );
 
     return NextResponse.json({

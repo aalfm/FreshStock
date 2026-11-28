@@ -22,7 +22,14 @@ export async function GET(request) {
       conditions.push(`p.nama_produk ILIKE $${params.length}`);
     }
     if (idKategori) {
-      params.push(Number(idKategori));
+      const parsedKat = Number(idKategori);
+      if (!Number.isInteger(parsedKat) || parsedKat <= 0) {
+        return NextResponse.json(
+          { error: "Filter kategori tidak valid." },
+          { status: 400 }
+        );
+      }
+      params.push(parsedKat);
       conditions.push(`p.id_kategori = $${params.length}`);
     }
     if (activeOnly) {

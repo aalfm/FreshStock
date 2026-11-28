@@ -4,15 +4,15 @@ import { useCallback, useEffect, useState } from "react";
 import { BarChart3, ReceiptText, ShoppingBag, Wallet } from "lucide-react";
 import AppShell from "./AppShell";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
-import { formatRupiah, formatTanggal } from "@/lib/format";
+import { formatRupiah, formatTanggal, getLocalDateString } from "@/lib/format";
 
 export default function LaporanClient({ user }) {
-  const [dateFrom, setDateFrom] = useState(() =>
-    new Date(Date.now() - 29 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-  );
-  const [dateTo, setDateTo] = useState(() =>
-    new Date().toISOString().slice(0, 10)
-  );
+  const [dateFrom, setDateFrom] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 29);
+    return getLocalDateString(d);
+  });
+  const [dateTo, setDateTo] = useState(() => getLocalDateString());
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");

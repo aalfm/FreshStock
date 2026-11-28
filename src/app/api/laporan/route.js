@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
+import { getLocalDateString } from "@/lib/format";
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function GET(request) {
   const { error } = await requireAuth(["admin"]);
@@ -10,13 +13,21 @@ export async function GET(request) {
 
   try {
     const { searchParams } = new URL(request.url);
-    const today = new Date().toISOString().slice(0, 10);
-    const thirtyDaysAgo = new Date(Date.now() - 29 * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
+    const now = new Date();
+    const today = getLocalDateString(now);
+    const thirtyDaysAgoDate = new Date(now);
+    thirtyDaysAgoDate.setDate(thirtyDaysAgoDate.getDate() - 29);
+    const thirtyDaysAgo = getLocalDateString(thirtyDaysAgoDate);
 
     const dateFrom = searchParams.get("date_from") || thirtyDaysAgo;
     const dateTo = searchParams.get("date_to") || today;
+
+    if (!ISO_DATE_RE.test(dateFrom) || !ISO_DATE_RE.test(dateTo)) {
+      return NextResponse.json(
+        { error: "Format tanggal laporan tidak valid." },
+        { status: 400 }
+      );
+    }
 
     if (dateTo < dateFrom) {
       return NextResponse.json(
@@ -28,14 +39,28 @@ export async function GET(request) {
     const [summaryRes, dailyRes, topProductsRes] = await Promise.all([
       query(
         `SELECT
-           COALESCE(SUM(t.total_harga), 0)::numeric(14,2) AS total_pendapatan,
-           COUNT(DISTINCT t.id_transaksi)::int AS jumlah_transaksi,
-           COALESCE(SUM(dt.jumlah), 0)::int AS total_unit_terjual
-         FROM transaksi t
-         LEFT JOIN detail_transaksi dt ON dt.id_transaksi = t.id_transaksi
-         WHERE t.status = 'berhasil'
-           AND t.tanggal_transaksi::date >= $1::date
-           AND t.tanggal_transaksi::date <= $2::date`,
+           (
+             SELECT COALESCE(SUM(t.total_harga), 0)::numeric(14,2)
+             FROM transaksi t
+             WHERE t.status = 'berhasil'
+               AND t.tanggal_transaksi::date >= $1::date
+               AND t.tanggal_transaksi::date <= $2::date
+           ) AS total_pendapatan,
+           (
+             SELECT COUNT(*)::int
+             FROM transaksi t
+             WHERE t.status = 'berhasil'
+               AND t.tanggal_transaksi::date >= $1::date
+               AND t.tanggal_transaksi::date <= $2::date
+           ) AS jumlah_transaksi,
+           (
+             SELECT COALESCE(SUM(dt.jumlah), 0)::int
+             FROM detail_transaksi dt
+             JOIN transaksi t ON t.id_transaksi = dt.id_transaksi
+             WHERE t.status = 'berhasil'
+               AND t.tanggal_transaksi::date >= $1::date
+               AND t.tanggal_transaksi::date <= $2::date
+           ) AS total_unit_terjual`,
         [dateFrom, dateTo]
       ),
       query(

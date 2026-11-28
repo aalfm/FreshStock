@@ -1,6 +1,29 @@
-export const EXPIRY_WARNING_DAYS = Number(
-  process.env.EXPIRY_WARNING_DAYS || 7
-);
+const parsedWarningDays = Number(process.env.EXPIRY_WARNING_DAYS);
+export const EXPIRY_WARNING_DAYS =
+  Number.isFinite(parsedWarningDays) && parsedWarningDays >= 0
+    ? parsedWarningDays
+    : 7;
+
+/**
+ * Mengembalikan string tanggal lokal berformat YYYY-MM-DD tanpa pergeseran UTC.
+ */
+export function getLocalDateString(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function parseDateValue(value) {
+  if (!value) return null;
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [year, month, day] = value.split("-").map(Number);
+    return new Date(year, month - 1, day);
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date;
+}
 
 /**
  * Format angka menjadi mata uang Rupiah Indonesia, contoh: Rp10.000
@@ -17,9 +40,8 @@ export function formatRupiah(value) {
  * Format tanggal menjadi format Indonesia ringkas, contoh: 27 Nov 2026
  */
 export function formatTanggal(value) {
-  if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
+  const date = parseDateValue(value);
+  if (!date) return "-";
   return new Intl.DateTimeFormat("id-ID", {
     day: "2-digit",
     month: "short",
@@ -60,7 +82,10 @@ export function getBatchExpiryStatus(
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  const exp = new Date(tanggalKedaluwarsa);
+  const exp = parseDateValue(tanggalKedaluwarsa);
+  if (!exp) {
+    return { code: "aman", label: "Aman", diffDays: 0 };
+  }
   exp.setHours(0, 0, 0, 0);
 
   const diffDays = Math.round((exp - today) / (1000 * 60 * 60 * 24));

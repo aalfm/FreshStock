@@ -70,7 +70,7 @@ export function mapPgError(error) {
       return {
         status: 409,
         message:
-          "Data tidak dapat dihapus atau diubah karena masih digunakan oleh data lain.",
+          "Operasi ditolak karena relasi data tidak ditemukan atau masih digunakan oleh data lain.",
       };
     case "23514":
       return {
@@ -81,6 +81,22 @@ export function mapPgError(error) {
       return {
         status: 400,
         message: "Ada kolom wajib yang belum diisi.",
+      };
+    case "22001":
+      return {
+        status: 400,
+        message: "Input melebihi batas panjang karakter yang diizinkan.",
+      };
+    case "22003":
+      return {
+        status: 400,
+        message: "Nilai angka melebihi batas yang diizinkan.",
+      };
+    case "22007":
+    case "22P02":
+      return {
+        status: 400,
+        message: "Format data input tidak valid.",
       };
     default:
       return null;

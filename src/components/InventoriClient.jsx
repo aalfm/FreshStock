@@ -8,7 +8,7 @@ import StatusBadge from "./StatusBadge";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
 import { formatTanggal } from "@/lib/format";
 
-export default function InventoriClient({ user }) {
+export default function InventoriClient({ user, initialStatus = "" }) {
   const [items, setItems] = useState([]);
   const [summary, setSummary] = useState(null);
   const [categories, setCategories] = useState([]);
@@ -17,7 +17,7 @@ export default function InventoriClient({ user }) {
 
   const [search, setSearch] = useState("");
   const [filterKategori, setFilterKategori] = useState("");
-  const [filterStatus, setFilterStatus] = useState("");
+  const [filterStatus, setFilterStatus] = useState(initialStatus);
   const [expFrom, setExpFrom] = useState("");
   const [expTo, setExpTo] = useState("");
 

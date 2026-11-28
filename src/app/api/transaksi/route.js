@@ -27,8 +27,13 @@ export async function GET(request) {
 
     if (search) {
       const numericId = search.replace(/^TRX-0*/i, "");
-      if (/^\d+$/.test(numericId)) {
-        params.push(Number(numericId));
+      const parsedId = Number(numericId);
+      if (
+        /^\d+$/.test(numericId) &&
+        Number.isSafeInteger(parsedId) &&
+        parsedId > 0
+      ) {
+        params.push(parsedId);
         conditions.push(`t.id_transaksi = $${params.length}`);
       } else {
         params.push(`%${search}%`);
@@ -42,11 +47,24 @@ export async function GET(request) {
       params.push(status);
       conditions.push(`t.status = $${params.length}`);
     }
+    const isoDateRe = /^\d{4}-\d{2}-\d{2}$/;
     if (dateFrom) {
+      if (!isoDateRe.test(dateFrom)) {
+        return NextResponse.json(
+          { error: "Format tanggal awal tidak valid." },
+          { status: 400 }
+        );
+      }
       params.push(dateFrom);
       conditions.push(`t.tanggal_transaksi::date >= $${params.length}::date`);
     }
     if (dateTo) {
+      if (!isoDateRe.test(dateTo)) {
+        return NextResponse.json(
+          { error: "Format tanggal akhir tidak valid." },
+          { status: 400 }
+        );
+      }
       params.push(dateTo);
       conditions.push(`t.tanggal_transaksi::date <= $${params.length}::date`);
     }

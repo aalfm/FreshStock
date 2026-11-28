@@ -3,6 +3,8 @@ import { mapPgError, query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { EXPIRY_WARNING_DAYS } from "@/lib/format";
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 export async function GET(request) {
   const { error } = await requireAuth(["admin"]);
   if (error) {
@@ -25,14 +27,33 @@ export async function GET(request) {
       conditions.push(`p.nama_produk ILIKE $${params.length}`);
     }
     if (idKategori) {
-      params.push(Number(idKategori));
+      const parsedKat = Number(idKategori);
+      if (!Number.isInteger(parsedKat) || parsedKat <= 0) {
+        return NextResponse.json(
+          { error: "Filter kategori tidak valid." },
+          { status: 400 }
+        );
+      }
+      params.push(parsedKat);
       conditions.push(`p.id_kategori = $${params.length}`);
     }
     if (expFrom) {
+      if (!ISO_DATE_RE.test(expFrom)) {
+        return NextResponse.json(
+          { error: "Format tanggal awal kedaluwarsa tidak valid." },
+          { status: 400 }
+        );
+      }
       params.push(expFrom);
       conditions.push(`bs.tanggal_kedaluwarsa >= $${params.length}::date`);
     }
     if (expTo) {
+      if (!ISO_DATE_RE.test(expTo)) {
+        return NextResponse.json(
+          { error: "Format tanggal akhir kedaluwarsa tidak valid." },
+          { status: 400 }
+        );
+      }
       params.push(expTo);
       conditions.push(`bs.tanggal_kedaluwarsa <= $${params.length}::date`);
     }
@@ -61,8 +82,8 @@ export async function GET(request) {
          k.nama_kategori,
          bs.jumlah_masuk,
          bs.stok_tersisa,
-         bs.tanggal_masuk,
-         bs.tanggal_kedaluwarsa,
+         TO_CHAR(bs.tanggal_masuk, 'YYYY-MM-DD') AS tanggal_masuk,
+         TO_CHAR(bs.tanggal_kedaluwarsa, 'YYYY-MM-DD') AS tanggal_kedaluwarsa,
          CASE
            WHEN bs.tanggal_kedaluwarsa < CURRENT_DATE THEN 'kedaluwarsa'
            WHEN bs.tanggal_kedaluwarsa <= CURRENT_DATE + ($1 || ' days')::interval THEN 'mendekati'
@@ -129,13 +150,13 @@ export async function POST(request) {
     }
     if (!Number.isInteger(jumlah_masuk) || jumlah_masuk <= 0) {
       return NextResponse.json(
-        { error: "Jumlah stok masuk harus lebih besar dari nol." },
+        { error: "Jumlah stok masuk harus bilangan bulat lebih besar dari nol." },
         { status: 400 }
       );
     }
-    if (!tanggal_masuk || !tanggal_kedaluwarsa) {
+    if (!ISO_DATE_RE.test(tanggal_masuk) || !ISO_DATE_RE.test(tanggal_kedaluwarsa)) {
       return NextResponse.json(
-        { error: "Tanggal masuk dan tanggal kedaluwarsa wajib diisi." },
+        { error: "Tanggal masuk dan tanggal kedaluwarsa wajib diisi dengan format valid." },
         { status: 400 }
       );
     }
@@ -149,10 +170,33 @@ export async function POST(request) {
       );
     }
 
+    const prodRes = await query(
+      `SELECT id_produk, is_active FROM produk WHERE id_produk = $1`,
+      [id_produk]
+    );
+    if (prodRes.rowCount === 0) {
+      return NextResponse.json(
+        { error: "Produk tidak ditemukan." },
+        { status: 404 }
+      );
+    }
+    if (!prodRes.rows[0].is_active) {
+      return NextResponse.json(
+        { error: "Produk sedang nonaktif dan tidak dapat menerima stok masuk." },
+        { status: 400 }
+      );
+    }
+
     const res = await query(
       `INSERT INTO batch_stok (id_produk, jumlah_masuk, stok_tersisa, tanggal_masuk, tanggal_kedaluwarsa)
        VALUES ($1, $2, $2, $3::date, $4::date)
-       RETURNING id_batch, id_produk, jumlah_masuk, stok_tersisa, tanggal_masuk, tanggal_kedaluwarsa`,
+       RETURNING
+         id_batch,
+         id_produk,
+         jumlah_masuk,
+         stok_tersisa,
+         TO_CHAR(tanggal_masuk, 'YYYY-MM-DD') AS tanggal_masuk,
+         TO_CHAR(tanggal_kedaluwarsa, 'YYYY-MM-DD') AS tanggal_kedaluwarsa`,
       [id_produk, jumlah_masuk, tanggal_masuk, tanggal_kedaluwarsa]
     );
 

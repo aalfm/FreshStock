@@ -118,12 +118,20 @@ export default function PosClient({ user }) {
   }
 
   function updateQty(idProduk, nextQty) {
-    if (nextQty <= 0) {
+    if (nextQty === "") {
+      setCart((prev) =>
+        prev.map((c) => (c.id_produk === idProduk ? { ...c, jumlah: "" } : c))
+      );
+      return;
+    }
+    const parsedQty = Number(nextQty);
+    if (!Number.isInteger(parsedQty)) return;
+    if (parsedQty <= 0) {
       setCart((prev) => prev.filter((c) => c.id_produk !== idProduk));
       return;
     }
     const targetItem = cart.find((c) => c.id_produk === idProduk);
-    if (targetItem && nextQty > targetItem.stok_tersedia) {
+    if (targetItem && parsedQty > targetItem.stok_tersedia) {
       showToast(
         `Stok layak jual "${targetItem.nama_produk}" hanya ${targetItem.stok_tersedia} ${targetItem.satuan}.`,
         "warning"
@@ -132,22 +140,50 @@ export default function PosClient({ user }) {
     setCart((prev) =>
       prev.map((c) => {
         if (c.id_produk !== idProduk) return c;
-        if (nextQty > c.stok_tersedia) {
+        if (parsedQty > c.stok_tersedia) {
           return { ...c, jumlah: c.stok_tersedia };
         }
-        return { ...c, jumlah: nextQty };
+        return { ...c, jumlah: parsedQty };
+      })
+    );
+  }
+
+  function normalizeQtyOnBlur(idProduk) {
+    setCart((prev) =>
+      prev.map((c) => {
+        if (c.id_produk !== idProduk) return c;
+        const n = Number(c.jumlah);
+        if (!Number.isInteger(n) || n < 1) {
+          return { ...c, jumlah: 1 };
+        }
+        return c;
       })
     );
   }
 
   const totalHarga = useMemo(
-    () => cart.reduce((sum, item) => sum + item.harga_jual * item.jumlah, 0),
+    () =>
+      cart.reduce(
+        (sum, item) => sum + item.harga_jual * (Number(item.jumlah) || 0),
+        0
+      ),
     [cart]
   );
 
   async function handleCheckout() {
     if (cart.length === 0) {
       showToast("Keranjang transaksi masih kosong.", "warning");
+      return;
+    }
+
+    const invalidItem = cart.find(
+      (c) => !Number.isInteger(Number(c.jumlah)) || Number(c.jumlah) <= 0
+    );
+    if (invalidItem) {
+      showToast(
+        `Jumlah pembelian untuk "${invalidItem.nama_produk}" harus minimal 1.`,
+        "warning"
+      );
       return;
     }
 
@@ -285,7 +321,7 @@ export default function PosClient({ user }) {
                 </h2>
               </div>
               <span className="rounded-full bg-[#EAF4E8] px-2.5 py-0.5 text-xs font-semibold text-[#2F7D45]">
-                {cart.reduce((s, c) => s + c.jumlah, 0)} item
+                {cart.reduce((s, c) => s + (Number(c.jumlah) || 0), 0)} item
               </span>
             </div>
 
@@ -313,7 +349,7 @@ export default function PosClient({ user }) {
                       <button
                         type="button"
                         onClick={() =>
-                          updateQty(item.id_produk, item.jumlah - 1)
+                          updateQty(item.id_produk, (Number(item.jumlah) || 1) - 1)
                         }
                         aria-label="Kurangi jumlah"
                         className="rounded-lg border border-[#E4EAE2] p-1 text-[#1F2D23] hover:bg-[#F7F9F5]"
@@ -326,15 +362,16 @@ export default function PosClient({ user }) {
                         max={item.stok_tersedia}
                         value={item.jumlah}
                         onChange={(e) =>
-                          updateQty(item.id_produk, Number(e.target.value))
+                          updateQty(item.id_produk, e.target.value)
                         }
+                        onBlur={() => normalizeQtyOnBlur(item.id_produk)}
                         aria-label={`Jumlah ${item.nama_produk}`}
                         className="w-12 rounded-lg border border-[#E4EAE2] py-1 text-center text-xs font-semibold"
                       />
                       <button
                         type="button"
                         onClick={() =>
-                          updateQty(item.id_produk, item.jumlah + 1)
+                          updateQty(item.id_produk, (Number(item.jumlah) || 0) + 1)
                         }
                         aria-label="Tambah jumlah"
                         className="rounded-lg border border-[#E4EAE2] p-1 text-[#1F2D23] hover:bg-[#F7F9F5]"

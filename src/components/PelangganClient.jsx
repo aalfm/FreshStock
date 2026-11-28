@@ -257,6 +257,7 @@ export default function PelangganClient({ user }) {
                 <input
                   type="text"
                   required
+                  maxLength={150}
                   value={nama}
                   onChange={(e) => setNama(e.target.value)}
                   placeholder="Contoh: Warung Bu Tini"
@@ -269,6 +270,7 @@ export default function PelangganClient({ user }) {
                 </label>
                 <input
                   type="text"
+                  maxLength={20}
                   value={noHp}
                   onChange={(e) => setNoHp(e.target.value)}
                   placeholder="0812xxxxxxxx"

@@ -55,14 +55,14 @@ INSERT INTO batch_stok (id_produk, jumlah_masuk, stok_tersisa, tanggal_masuk, ta
 -- Beberapa transaksi historis untuk mengisi Dashboard & Laporan
 INSERT INTO transaksi (id_pelanggan, id_pengguna, tanggal_transaksi, total_harga, metode_pembayaran, status) VALUES
 (1, 2, CURRENT_TIMESTAMP - INTERVAL '2 days', 120000.00, 'Transfer', 'berhasil'),
-(NULL, 2, CURRENT_TIMESTAMP - INTERVAL '1 day', 94000.00, 'QRIS', 'berhasil'),
+(NULL, 2, CURRENT_TIMESTAMP - INTERVAL '1 day', 86000.00, 'QRIS', 'berhasil'),
 (2, 1, CURRENT_TIMESTAMP - INTERVAL '3 hours', 140000.00, 'Tunai', 'berhasil');
 
 INSERT INTO detail_transaksi (id_transaksi, id_batch, jumlah, harga_satuan, subtotal) VALUES
 (1, 1, 5, 12000.00, 60000.00),
 (1, 9, 4, 15000.00, 60000.00),
 (2, 3, 3, 18000.00, 54000.00),
-(2, 6, 2, 20000.00, 40000.00),
-(3, 8, 5, 28000.00, 140000.00);
+(2, 6, 2, 16000.00, 32000.00),
+(3, 7, 5, 28000.00, 140000.00);
 
 COMMIT;

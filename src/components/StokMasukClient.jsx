@@ -5,16 +5,17 @@ import { PackagePlus } from "lucide-react";
 import AppShell from "./AppShell";
 import StatusBadge from "./StatusBadge";
 import { useToast } from "./ToastProvider";
-import { formatTanggal } from "@/lib/format";
-import { LoadingState } from "./DataState";
+import { formatTanggal, getLocalDateString } from "@/lib/format";
+import { EmptyState, ErrorState, LoadingState } from "./DataState";
 
 export default function StokMasukClient({ user }) {
   const { showToast } = useToast();
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = getLocalDateString();
 
   const [products, setProducts] = useState([]);
   const [recentBatches, setRecentBatches] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const [idProduk, setIdProduk] = useState("");
@@ -24,6 +25,7 @@ export default function StokMasukClient({ user }) {
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setError("");
     try {
       const [prodRes, batchRes] = await Promise.all([
         fetch("/api/produk?active_only=true"),
@@ -31,21 +33,26 @@ export default function StokMasukClient({ user }) {
       ]);
       const prodJson = await prodRes.json();
       const batchJson = await batchRes.json();
-      if (prodRes.ok) {
-        setProducts(prodJson.data || []);
-        if (!idProduk && prodJson.data?.length > 0) {
-          setIdProduk(String(prodJson.data[0].id_produk));
-        }
+      if (!prodRes.ok) {
+        throw new Error(prodJson.error || "Gagal memuat data produk.");
       }
-      if (batchRes.ok) {
-        setRecentBatches((batchJson.data || []).slice(0, 8));
+      if (!batchRes.ok) {
+        throw new Error(batchJson.error || "Gagal memuat data batch stok.");
       }
-    } catch {
-      showToast("Gagal memuat data produk atau batch.", "error");
+      const prodList = prodJson.data || [];
+      setProducts(prodList);
+      if (prodList.length > 0) {
+        setIdProduk((prev) => prev || String(prodList[0].id_produk));
+      }
+      setRecentBatches((batchJson.data || []).slice(0, 8));
+    } catch (err) {
+      const msg = err.message || "Gagal memuat data produk atau batch.";
+      setError(msg);
+      showToast(msg, "error");
     } finally {
       setLoading(false);
     }
-  }, [idProduk, showToast]);
+  }, [showToast]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -60,8 +67,9 @@ export default function StokMasukClient({ user }) {
       showToast("Produk wajib dipilih.", "warning");
       return;
     }
-    if (!jumlahMasuk || Number(jumlahMasuk) <= 0) {
-      showToast("Jumlah stok masuk harus lebih besar dari nol.", "warning");
+    const parsedQty = Number(jumlahMasuk);
+    if (!jumlahMasuk || !Number.isInteger(parsedQty) || parsedQty <= 0) {
+      showToast("Jumlah stok masuk harus bilangan bulat lebih besar dari nol.", "warning");
       return;
     }
     if (!tanggalMasuk || !tanggalKedaluwarsa) {
@@ -83,7 +91,7 @@ export default function StokMasukClient({ user }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id_produk: Number(idProduk),
-          jumlah_masuk: Number(jumlahMasuk),
+          jumlah_masuk: parsedQty,
           tanggal_masuk: tanggalMasuk,
           tanggal_kedaluwarsa: tanggalKedaluwarsa,
         }),
@@ -155,6 +163,7 @@ export default function StokMasukClient({ user }) {
               <input
                 type="number"
                 min="1"
+                step="1"
                 required
                 value={jumlahMasuk}
                 onChange={(e) => setJumlahMasuk(e.target.value)}
@@ -213,6 +222,17 @@ export default function StokMasukClient({ user }) {
           </div>
           {loading ? (
             <LoadingState rows={5} />
+          ) : error ? (
+            <div className="p-4">
+              <ErrorState message={error} onRetry={loadData} />
+            </div>
+          ) : recentBatches.length === 0 ? (
+            <div className="p-4">
+              <EmptyState
+                title="Belum ada batch stok"
+                description="Batch stok yang baru dicatat akan muncul di sini."
+              />
+            </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">

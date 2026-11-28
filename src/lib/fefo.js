@@ -101,7 +101,12 @@ export async function createSaleTransaction({
 
       // 2. Kunci & ambil batch layak jual sesuai urutan FEFO (schema (2).md Bagian 8)
       const batchRes = await client.query(
-        `SELECT id_batch, id_produk, stok_tersisa, tanggal_masuk, tanggal_kedaluwarsa
+        `SELECT
+           id_batch,
+           id_produk,
+           stok_tersisa,
+           TO_CHAR(tanggal_masuk, 'YYYY-MM-DD') AS tanggal_masuk,
+           TO_CHAR(tanggal_kedaluwarsa, 'YYYY-MM-DD') AS tanggal_kedaluwarsa
          FROM batch_stok
          WHERE id_produk = $1
            AND stok_tersisa > 0

@@ -68,7 +68,7 @@ export async function GET() {
            p.nama_produk,
            p.satuan,
            bs.stok_tersisa,
-           bs.tanggal_kedaluwarsa
+           TO_CHAR(bs.tanggal_kedaluwarsa, 'YYYY-MM-DD') AS tanggal_kedaluwarsa
          FROM batch_stok bs
          JOIN produk p ON p.id_produk = bs.id_produk
          WHERE bs.stok_tersisa > 0
@@ -84,7 +84,7 @@ export async function GET() {
            p.nama_produk,
            p.satuan,
            bs.stok_tersisa,
-           bs.tanggal_kedaluwarsa
+           TO_CHAR(bs.tanggal_kedaluwarsa, 'YYYY-MM-DD') AS tanggal_kedaluwarsa
          FROM batch_stok bs
          JOIN produk p ON p.id_produk = bs.id_produk
          WHERE bs.stok_tersisa > 0
