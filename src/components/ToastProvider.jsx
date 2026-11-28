@@ -4,11 +4,16 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
+  useMemo,
+  useRef,
   useState,
 } from "react";
 import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from "lucide-react";
 
 const ToastContext = createContext(null);
+const MAX_TOASTS = 4;
+const TOAST_DURATION_MS = 4000;
 
 export function useToast() {
   const ctx = useContext(ToastContext);
@@ -43,28 +48,66 @@ const STYLES = {
 
 export default function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
+  const timersRef = useRef(new Map());
 
   const dismiss = useCallback((id) => {
+    const timer = timersRef.current.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      timersRef.current.delete(id);
+    }
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
   const showToast = useCallback(
     (message, type = "info") => {
+      const safeMessage = String(message || "").trim();
+      if (!safeMessage) return;
+
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setToasts((prev) => [...prev, { id, message, type }]);
-      setTimeout(() => {
-        dismiss(id);
-      }, 4000);
+      setToasts((prev) => {
+        const next = [...prev, { id, message: safeMessage, type }];
+        if (next.length > MAX_TOASTS) {
+          const removed = next.slice(0, next.length - MAX_TOASTS);
+          for (const item of removed) {
+            const oldTimer = timersRef.current.get(item.id);
+            if (oldTimer) {
+              clearTimeout(oldTimer);
+              timersRef.current.delete(item.id);
+            }
+          }
+          return next.slice(-MAX_TOASTS);
+        }
+        return next;
+      });
+
+      const timer = setTimeout(() => {
+        timersRef.current.delete(id);
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, TOAST_DURATION_MS);
+      timersRef.current.set(id, timer);
     },
-    [dismiss]
+    []
   );
 
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      for (const timer of timers.values()) {
+        clearTimeout(timer);
+      }
+      timers.clear();
+    };
+  }, []);
+
+  const contextValue = useMemo(() => ({ showToast }), [showToast]);
+
   return (
-    <ToastContext.Provider value={{ showToast }}>
+    <ToastContext.Provider value={contextValue}>
       {children}
       <div
         aria-live="polite"
-        className="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"
+        className="no-print fixed bottom-4 inset-x-4 sm:inset-x-auto sm:right-4 z-[70] flex flex-col gap-2 sm:w-full sm:max-w-sm pointer-events-none"
       >
         {toasts.map((t) => {
           const cfg = STYLES[t.type] || STYLES.info;

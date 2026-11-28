@@ -64,6 +64,9 @@ export default function PosClient({ user }) {
       const pelJson = await pelRes.json();
       const katJson = await katRes.json();
       if (!prodRes.ok) throw new Error(prodJson.error || "Gagal memuat produk.");
+      if (pelRes.status === 401 || katRes.status === 401) {
+        throw new Error("Sesi Anda berakhir. Silakan masuk kembali.");
+      }
       setProducts(prodJson.data || []);
       if (pelRes.ok) setCustomers(pelJson.data || []);
       if (katRes.ok) setCategories(katJson.data || []);
