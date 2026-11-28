@@ -86,6 +86,13 @@ export default function InventoriClient({ user, initialStatus = "" }) {
       setItems(json.data);
       setSummary(json.summary);
       setPagination(json.pagination || null);
+      if (
+        json.pagination &&
+        json.pagination.total_pages > 0 &&
+        page > json.pagination.total_pages
+      ) {
+        setPage(json.pagination.total_pages);
+      }
     } catch (err) {
       if (err.name === "AbortError") return;
       setError(err.message);
@@ -539,7 +546,10 @@ export default function InventoriClient({ user, initialStatus = "" }) {
               </button>
               <button
                 type="submit"
-                disabled={adjusting}
+                disabled={
+                  adjusting ||
+                  Number(adjustStock) === Number(adjustTarget.stok_tersisa)
+                }
                 className="rounded-[10px] bg-[#2F7D45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#256638] disabled:opacity-60"
               >
                 {adjusting ? "Menyimpan..." : "Simpan Penyesuaian"}

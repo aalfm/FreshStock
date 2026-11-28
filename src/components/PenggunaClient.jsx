@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Plus, Pencil, Power } from "lucide-react";
 import AppShell from "./AppShell";
 import StatusBadge from "./StatusBadge";
+import ConfirmDialog from "./ConfirmDialog";
 import Modal from "./Modal";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
 import { useToast } from "./ToastProvider";
@@ -22,6 +23,9 @@ export default function PenggunaClient({ user }) {
   const [peran, setPeran] = useState("kasir");
   const [password, setPassword] = useState("");
   const [saving, setSaving] = useState(false);
+
+  const [toggleTarget, setToggleTarget] = useState(null);
+  const [toggling, setToggling] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -121,12 +125,14 @@ export default function PenggunaClient({ user }) {
     }
   }
 
-  async function handleToggleActive(item) {
+  async function handleConfirmToggleActive() {
+    if (!toggleTarget) return;
+    setToggling(true);
     try {
-      const res = await fetch(`/api/pengguna/${item.id_pengguna}`, {
+      const res = await fetch(`/api/pengguna/${toggleTarget.id_pengguna}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ is_active: !item.is_active }),
+        body: JSON.stringify({ is_active: !toggleTarget.is_active }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -134,9 +140,12 @@ export default function PenggunaClient({ user }) {
         return;
       }
       showToast(json.message, "success");
+      setToggleTarget(null);
       loadData();
     } catch {
       showToast("Gagal mengubah status pengguna.", "error");
+    } finally {
+      setToggling(false);
     }
   }
 
@@ -230,7 +239,7 @@ export default function PenggunaClient({ user }) {
                           {!isSelf && (
                             <button
                               type="button"
-                              onClick={() => handleToggleActive(item)}
+                              onClick={() => setToggleTarget(item)}
                               title={
                                 item.is_active
                                   ? "Nonaktifkan Akun"
@@ -276,7 +285,7 @@ export default function PenggunaClient({ user }) {
                 minLength={3}
                 maxLength={50}
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                onChange={(e) => setUsername(e.target.value.toLowerCase())}
                 placeholder="Contoh: kasir2"
                 className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
               />
@@ -350,6 +359,25 @@ export default function PenggunaClient({ user }) {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(toggleTarget)}
+        title={
+          toggleTarget?.is_active ? "Nonaktifkan Akun" : "Aktifkan Akun"
+        }
+        message={
+          toggleTarget?.is_active
+            ? `Nonaktifkan akun "${toggleTarget?.nama_lengkap}" (${toggleTarget?.username})? Pengguna ini tidak akan dapat mengakses sistem lagi.`
+            : `Aktifkan kembali akun "${toggleTarget?.nama_lengkap}" (${toggleTarget?.username})?`
+        }
+        confirmLabel={
+          toggleTarget?.is_active ? "Ya, Nonaktifkan" : "Ya, Aktifkan"
+        }
+        danger={Boolean(toggleTarget?.is_active)}
+        loading={toggling}
+        onConfirm={handleConfirmToggleActive}
+        onCancel={() => setToggleTarget(null)}
+      />
     </AppShell>
   );
 }

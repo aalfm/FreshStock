@@ -58,6 +58,12 @@ export async function GET(request) {
       params.push(dateTo);
       conditions.push(`rs.created_at::date <= $${params.length}::date`);
     }
+    if (dateFrom && dateTo && dateTo < dateFrom) {
+      return NextResponse.json(
+        { error: "Tanggal akhir tidak boleh lebih awal dari tanggal mulai." },
+        { status: 400 }
+      );
+    }
 
     const whereClause =
       conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";

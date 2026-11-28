@@ -59,6 +59,13 @@ export default function TransaksiClient({ user }) {
       if (!res.ok) throw new Error(json.error || "Gagal memuat transaksi.");
       setItems(json.data);
       setPagination(json.pagination || null);
+      if (
+        json.pagination &&
+        json.pagination.total_pages > 0 &&
+        page > json.pagination.total_pages
+      ) {
+        setPage(json.pagination.total_pages);
+      }
     } catch (err) {
       if (err.name === "AbortError") return;
       setError(err.message);

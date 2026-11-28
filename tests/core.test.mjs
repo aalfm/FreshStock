@@ -240,6 +240,18 @@ test("executeSaleTransaction: rejects insufficient cash or stock", async () => {
     }),
     (err) => err instanceof BusinessError && err.status === 400
   );
+
+  await assert.rejects(
+    executeSaleTransaction(mockRunInTx, {
+      metode_pembayaran: "Tunai",
+      uang_dibayar: 10000,
+      items: [{ id_produk: 1, jumlah: 2 }],
+    }),
+    (err) =>
+      err instanceof BusinessError &&
+      err.status === 400 &&
+      err.message.includes("Uang diterima")
+  );
 });
 
 test("executeCancelTransaction & executeBatchStockAdjustment", async () => {
@@ -279,11 +291,30 @@ test("executeCancelTransaction & executeBatchStockAdjustment", async () => {
   assert.equal(cancelled.status, "dibatalkan");
   assert.equal(batch.stok_tersisa, 7);
 
+  const opname = await executeBatchStockAdjustment(mockRunInTx, {
+    id_batch: 5,
+    id_pengguna: 1,
+    action: "adjust",
+    stok_baru: 6,
+    catatan: "Opname fisik",
+  });
+  assert.equal(opname.stok_tersisa, 6);
+
+  await assert.rejects(
+    executeBatchStockAdjustment(mockRunInTx, {
+      id_batch: 5,
+      id_pengguna: 1,
+      action: "adjust",
+      stok_baru: 99,
+    }),
+    (err) => err instanceof BusinessError && err.status === 400
+  );
+
   const adjusted = await executeBatchStockAdjustment(mockRunInTx, {
     id_batch: 5,
     id_pengguna: 1,
     action: "write_off",
   });
   assert.equal(adjusted.stok_tersisa, 0);
-  assert.deepEqual(movements, ["pembatalan", "pemusnahan"]);
+  assert.deepEqual(movements, ["pembatalan", "penyesuaian", "pemusnahan"]);
 });

@@ -41,7 +41,7 @@ export async function GET() {
              SELECT COALESCE(SUM(total_harga), 0)::numeric(14,2)
              FROM transaksi
              WHERE status = 'berhasil'
-               AND tanggal_transaksi >= CURRENT_DATE - INTERVAL '30 days'
+               AND tanggal_transaksi::date >= CURRENT_DATE - INTERVAL '29 days'
            ) AS pendapatan_30_hari`
       ),
       query(

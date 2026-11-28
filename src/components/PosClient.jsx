@@ -518,7 +518,12 @@ export default function PosClient({ user }) {
                     </label>
                     <button
                       type="button"
-                      onClick={() => setCustomerModalOpen(true)}
+                      onClick={() => {
+                        setNewCustomerNama("");
+                        setNewCustomerHp("");
+                        setNewCustomerAlamat("");
+                        setCustomerModalOpen(true);
+                      }}
                       className="inline-flex items-center gap-1 text-xs font-semibold text-[#2F7D45] hover:underline"
                     >
                       <UserPlus className="h-3.5 w-3.5" />

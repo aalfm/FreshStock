@@ -28,12 +28,19 @@ export async function GET(request) {
     const fetchAll = searchParams.get("all") === "true";
     const { page, limit, offset } = parsePagination(searchParams, 20, 100);
 
-    const conditions = [];
-    const params = [EXPIRY_WARNING_DAYS];
+    if (expFrom && expTo && expTo < expFrom) {
+      return NextResponse.json(
+        { error: "Tanggal akhir kedaluwarsa tidak boleh lebih awal dari tanggal mulai." },
+        { status: 400 }
+      );
+    }
+
+    const filterConditions = [];
+    const filterParams = [];
 
     if (search) {
-      params.push(`%${search}%`);
-      conditions.push(`p.nama_produk ILIKE $${params.length}`);
+      filterParams.push(`%${search}%`);
+      filterConditions.push(`p.nama_produk ILIKE $${filterParams.length}`);
     }
     if (idKategori) {
       const parsedKat = Number(idKategori);
@@ -43,8 +50,8 @@ export async function GET(request) {
           { status: 400 }
         );
       }
-      params.push(parsedKat);
-      conditions.push(`p.id_kategori = $${params.length}`);
+      filterParams.push(parsedKat);
+      filterConditions.push(`p.id_kategori = $${filterParams.length}`);
     }
     if (expFrom) {
       if (!ISO_DATE_RE.test(expFrom)) {
@@ -53,8 +60,10 @@ export async function GET(request) {
           { status: 400 }
         );
       }
-      params.push(expFrom);
-      conditions.push(`bs.tanggal_kedaluwarsa >= $${params.length}::date`);
+      filterParams.push(expFrom);
+      filterConditions.push(
+        `bs.tanggal_kedaluwarsa >= $${filterParams.length}::date`
+      );
     }
     if (expTo) {
       if (!ISO_DATE_RE.test(expTo)) {
@@ -63,52 +72,49 @@ export async function GET(request) {
           { status: 400 }
         );
       }
-      params.push(expTo);
-      conditions.push(`bs.tanggal_kedaluwarsa <= $${params.length}::date`);
+      filterParams.push(expTo);
+      filterConditions.push(
+        `bs.tanggal_kedaluwarsa <= $${filterParams.length}::date`
+      );
     }
 
     if (status === "kedaluwarsa") {
-      conditions.push(`bs.tanggal_kedaluwarsa < CURRENT_DATE`);
+      filterConditions.push(`bs.tanggal_kedaluwarsa < CURRENT_DATE`);
     } else if (status === "mendekati") {
-      conditions.push(
-        `bs.tanggal_kedaluwarsa >= CURRENT_DATE AND bs.tanggal_kedaluwarsa <= CURRENT_DATE + ($1 || ' days')::interval`
+      filterParams.push(EXPIRY_WARNING_DAYS);
+      filterConditions.push(
+        `bs.tanggal_kedaluwarsa >= CURRENT_DATE AND bs.tanggal_kedaluwarsa <= CURRENT_DATE + ($${filterParams.length} || ' days')::interval`
       );
     } else if (status === "aman") {
-      conditions.push(
-        `bs.tanggal_kedaluwarsa > CURRENT_DATE + ($1 || ' days')::interval`
+      filterParams.push(EXPIRY_WARNING_DAYS);
+      filterConditions.push(
+        `bs.tanggal_kedaluwarsa > CURRENT_DATE + ($${filterParams.length} || ' days')::interval`
       );
     }
 
     const whereClause =
-      conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-
-    const countParams = params.slice(1);
-    const countWhere =
-      conditions.length > 0
-        ? `WHERE ${conditions
-            .map((c) => c.replaceAll("$1", `$${countParams.length + 1}`))
-            .join(" AND ")}`
+      filterConditions.length > 0
+        ? `WHERE ${filterConditions.join(" AND ")}`
         : "";
-    const countQueryParams = conditions.some((c) => c.includes("$1"))
-      ? [...countParams, EXPIRY_WARNING_DAYS]
-      : countParams;
-    // Gunakan params yang sama agar indeks $1..$n selalu konsisten
+
     const countRes = await query(
       `SELECT COUNT(*)::int AS total
        FROM batch_stok bs
        JOIN produk p ON p.id_produk = bs.id_produk
        JOIN kategori k ON k.id_kategori = p.id_kategori
        ${whereClause}`,
-      params
+      filterParams
     );
-    void countWhere;
-    void countQueryParams;
     const total = countRes.rows[0]?.total || 0;
 
-    const listParams = fetchAll ? params : [...params, limit, offset];
+    const warningParamIdx = filterParams.length + 1;
+    const baseListParams = [...filterParams, EXPIRY_WARNING_DAYS];
+    const listParams = fetchAll
+      ? baseListParams
+      : [...baseListParams, limit, offset];
     const limitClause = fetchAll
       ? ""
-      : `LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
+      : `LIMIT $${baseListParams.length + 1} OFFSET $${baseListParams.length + 2}`;
 
     const batchRes = await query(
       `SELECT
@@ -123,7 +129,7 @@ export async function GET(request) {
          TO_CHAR(bs.tanggal_kedaluwarsa, 'YYYY-MM-DD') AS tanggal_kedaluwarsa,
          CASE
            WHEN bs.tanggal_kedaluwarsa < CURRENT_DATE THEN 'kedaluwarsa'
-           WHEN bs.tanggal_kedaluwarsa <= CURRENT_DATE + ($1 || ' days')::interval THEN 'mendekati'
+           WHEN bs.tanggal_kedaluwarsa <= CURRENT_DATE + ($${warningParamIdx} || ' days')::interval THEN 'mendekati'
            ELSE 'aman'
          END AS status_batch
        FROM batch_stok bs

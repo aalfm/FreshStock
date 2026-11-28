@@ -21,7 +21,7 @@ export async function POST(request) {
     const res = await query(
       `SELECT id_pengguna, username, nama_lengkap, password_hash, peran, is_active
        FROM pengguna
-       WHERE username = $1`,
+       WHERE LOWER(username) = LOWER($1)`,
       [username]
     );
 

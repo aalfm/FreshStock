@@ -62,6 +62,9 @@ export async function withTransaction(callback) {
 export async function parseJsonBody(request) {
   try {
     const data = await request.json();
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      return { data: null, error: "Body JSON harus berupa objek." };
+    }
     return { data, error: null };
   } catch {
     return { data: null, error: "Format body JSON tidak valid." };

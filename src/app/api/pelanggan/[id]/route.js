@@ -23,8 +23,8 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ error: jsonError }, { status: 400 });
     }
     const nama_pelanggan = String(body?.nama_pelanggan || "").trim();
-    const no_hp = body?.no_hp ? String(body.no_hp).trim() : null;
-    const alamat = body?.alamat ? String(body.alamat).trim() : null;
+    const no_hp = String(body?.no_hp ?? "").trim() || null;
+    const alamat = String(body?.alamat ?? "").trim() || null;
 
     if (!nama_pelanggan) {
       return NextResponse.json(

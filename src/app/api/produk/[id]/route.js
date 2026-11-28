@@ -124,7 +124,7 @@ export async function PATCH(request, { params }) {
 
     const id_kategori = Number(body?.id_kategori);
     const nama_produk = String(body?.nama_produk || "").trim();
-    const deskripsi = body?.deskripsi ? String(body.deskripsi).trim() : null;
+    const deskripsi = String(body?.deskripsi ?? "").trim() || null;
     const harga_jual = Number(body?.harga_jual);
     const satuan = String(body?.satuan || "").trim();
     const stok_minimum =
@@ -162,6 +162,17 @@ export async function PATCH(request, { params }) {
       return NextResponse.json(
         { error: "Batas minimum stok tidak boleh negatif." },
         { status: 400 }
+      );
+    }
+
+    const katCheck = await query(
+      `SELECT id_kategori FROM kategori WHERE id_kategori = $1`,
+      [id_kategori]
+    );
+    if (katCheck.rowCount === 0) {
+      return NextResponse.json(
+        { error: "Kategori tidak ditemukan." },
+        { status: 404 }
       );
     }
 

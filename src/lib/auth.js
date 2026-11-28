@@ -19,12 +19,16 @@ export {
 export async function setSessionCookie(user) {
   const token = createSessionToken(user);
   const cookieStore = await cookies();
+  const isSecure =
+    process.env.COOKIE_SECURE !== undefined
+      ? process.env.COOKIE_SECURE === "true"
+      : process.env.NODE_ENV === "production";
   cookieStore.set(COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
     maxAge: SESSION_MAX_AGE_SECONDS,
-    secure: process.env.NODE_ENV === "production",
+    secure: isSecure,
   });
 }
 
@@ -41,14 +45,15 @@ export async function getSession() {
   const cookieStore = await cookies();
   const token = cookieStore.get(COOKIE_NAME)?.value;
   const payload = verifySessionToken(token);
-  if (!payload) return null;
+  const userId = Number(payload?.id_pengguna);
+  if (!payload || !Number.isInteger(userId) || userId <= 0) return null;
 
   try {
     const res = await query(
       `SELECT id_pengguna, username, nama_lengkap, peran, is_active
        FROM pengguna
        WHERE id_pengguna = $1`,
-      [payload.id_pengguna]
+      [userId]
     );
     if (res.rowCount === 0 || !res.rows[0].is_active) {
       return null;
