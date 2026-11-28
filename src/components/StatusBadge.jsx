@@ -1,0 +1,62 @@
+import {
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  Clock,
+} from "lucide-react";
+
+const BADGE_MAP = {
+  aman: {
+    label: "Stok Aman",
+    className: "bg-[#EAF4E8] text-[#27834A] border-[#C6E3C2]",
+    Icon: CheckCircle2,
+  },
+  batch_aman: {
+    label: "Aman",
+    className: "bg-[#EAF4E8] text-[#27834A] border-[#C6E3C2]",
+    Icon: CheckCircle2,
+  },
+  menipis: {
+    label: "Stok Menipis",
+    className: "bg-[#FEF6E7] text-[#B87410] border-[#F6DFB3]",
+    Icon: AlertTriangle,
+  },
+  mendekati: {
+    label: "Segera Kedaluwarsa",
+    className: "bg-[#FEF6E7] text-[#B87410] border-[#F6DFB3]",
+    Icon: Clock,
+  },
+  kedaluwarsa: {
+    label: "Kedaluwarsa",
+    className: "bg-[#FDECEC] text-[#D84B45] border-[#F6C5C3]",
+    Icon: XCircle,
+  },
+  berhasil: {
+    label: "Berhasil",
+    className: "bg-[#EAF4E8] text-[#27834A] border-[#C6E3C2]",
+    Icon: CheckCircle2,
+  },
+  dibatalkan: {
+    label: "Dibatalkan",
+    className: "bg-[#FDECEC] text-[#D84B45] border-[#F6C5C3]",
+    Icon: XCircle,
+  },
+  nonaktif: {
+    label: "Nonaktif",
+    className: "bg-[#F2F4F1] text-[#68756B] border-[#E4EAE2]",
+    Icon: XCircle,
+  },
+};
+
+export default function StatusBadge({ variant, labelOverride }) {
+  const cfg = BADGE_MAP[variant] || BADGE_MAP.aman;
+  const IconComp = cfg.Icon;
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${cfg.className}`}
+    >
+      <IconComp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+      <span>{labelOverride || cfg.label}</span>
+    </span>
+  );
+}
