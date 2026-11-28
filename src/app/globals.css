@@ -1,26 +1,36 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --fs-primary: #2f7d45;
+  --fs-primary-hover: #256638;
+  --fs-primary-soft: #eaf4e8;
+  --fs-secondary: #79a96b;
+  --fs-bg: #f7f9f5;
+  --fs-surface: #ffffff;
+  --fs-text-primary: #1f2d23;
+  --fs-text-secondary: #68756b;
+  --fs-border: #e4eae2;
+  --fs-success: #27834a;
+  --fs-warning: #d99122;
+  --fs-danger: #d84b45;
+  --fs-info: #3d7db8;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-background: var(--fs-bg);
+  --color-foreground: var(--fs-text-primary);
+  --font-sans: var(--font-plus-jakarta);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--fs-bg);
+  color: var(--fs-text-primary);
+  font-family: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+}
+
+/* Focus ring konsisten untuk aksesibilitas keyboard */
+*:focus-visible {
+  outline: 2px solid var(--fs-primary);
+  outline-offset: 2px;
 }
