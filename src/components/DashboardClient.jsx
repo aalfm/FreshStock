@@ -79,8 +79,8 @@ export default function DashboardClient({ user }) {
         <ErrorState message={error} onRetry={loadDashboard} />
       ) : (
         <div className="space-y-6">
-          {/* 4 Kartu Ringkasan Utama */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {/* 5 Kartu Ringkasan Utama */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             <div className="rounded-[14px] border border-[#E4EAE2] bg-white p-5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-[#68756B]">
@@ -129,6 +129,23 @@ export default function DashboardClient({ user }) {
               </p>
               <p className="mt-1 text-xs text-[#68756B]">
                 Di bawah atau sama batas minimum
+              </p>
+            </div>
+
+            <div className="rounded-[14px] border border-[#E4EAE2] bg-white p-5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[#68756B]">
+                  Produk Stok Habis
+                </span>
+                <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#FDECEC] text-[#D84B45]">
+                  <XCircle className="h-5 w-5" />
+                </div>
+              </div>
+              <p className="mt-3 text-3xl font-bold text-[#1F2D23]">
+                {data.metrics.stok_habis}
+              </p>
+              <p className="mt-1 text-xs text-[#68756B]">
+                Stok layak jual kosong (0)
               </p>
             </div>
 
@@ -245,7 +262,7 @@ export default function DashboardClient({ user }) {
                   <div className="flex items-center gap-2">
                     <AlertTriangle className="h-5 w-5 text-[#D99122]" />
                     <h2 className="text-base font-semibold text-[#1F2D23]">
-                      Produk Stok Menipis
+                      Produk Stok Menipis & Habis
                     </h2>
                   </div>
                   <Link
@@ -275,7 +292,11 @@ export default function DashboardClient({ user }) {
                             {p.stok_minimum})
                           </p>
                         </div>
-                        <StatusBadge variant="menipis" />
+                        {p.stok_tersedia <= 0 ? (
+                          <StatusBadge variant="habis" />
+                        ) : (
+                          <StatusBadge variant="menipis" />
+                        )}
                       </div>
                     ))}
                   </div>
