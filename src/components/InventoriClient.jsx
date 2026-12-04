@@ -262,7 +262,7 @@ export default function InventoriClient({ user, initialStatus = "" }) {
     >
       {/* 4 Kartu Ringkasan */}
       {summary && (
-        <div className="mb-5 grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="mb-5 grid grid-cols-2 lg:grid-cols-5 gap-4">
           <div className="rounded-[14px] border border-[#E4EAE2] bg-white p-4">
             <p className="text-xs font-medium text-[#68756B]">
               Total Stok Layak Jual
@@ -277,6 +277,14 @@ export default function InventoriClient({ user, initialStatus = "" }) {
             </p>
             <p className="mt-1.5 text-2xl font-bold text-[#D99122]">
               {summary.produk_stok_menipis}
+            </p>
+          </div>
+          <div className="rounded-[14px] border border-[#E4EAE2] bg-white p-4">
+            <p className="text-xs font-medium text-[#68756B]">
+              Produk Stok Habis
+            </p>
+            <p className="mt-1.5 text-2xl font-bold text-[#D84B45]">
+              {summary.produk_stok_habis ?? 0}
             </p>
           </div>
           <div className="rounded-[14px] border border-[#E4EAE2] bg-white p-4">
@@ -300,8 +308,8 @@ export default function InventoriClient({ user, initialStatus = "" }) {
 
       {/* Filter Bar */}
       <div className="mb-4 flex flex-col gap-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <div className="relative lg:col-span-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          <div className="relative sm:col-span-2 lg:col-span-2">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#68756B]" />
             <input
               type="text"
@@ -344,7 +352,7 @@ export default function InventoriClient({ user, initialStatus = "" }) {
             <option value="mendekati">Segera Kedaluwarsa</option>
             <option value="kedaluwarsa">Kedaluwarsa</option>
           </select>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2 sm:col-span-2 lg:col-span-2">
             <input
               type="date"
               value={expFrom}
@@ -353,9 +361,10 @@ export default function InventoriClient({ user, initialStatus = "" }) {
                 setPage(1);
               }}
               aria-label="Kedaluwarsa dari"
-              className="w-full rounded-[10px] border border-[#E4EAE2] bg-white px-2.5 py-2 text-xs focus:border-[#2F7D45] focus:outline-none"
+              title="Kedaluwarsa dari"
+              className="min-w-0 flex-1 rounded-[10px] border border-[#E4EAE2] bg-white px-3 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
             />
-            <span className="text-xs text-[#68756B]">-</span>
+            <span className="shrink-0 text-xs text-[#68756B]">-</span>
             <input
               type="date"
               value={expTo}
@@ -364,7 +373,8 @@ export default function InventoriClient({ user, initialStatus = "" }) {
                 setPage(1);
               }}
               aria-label="Kedaluwarsa sampai"
-              className="w-full rounded-[10px] border border-[#E4EAE2] bg-white px-2.5 py-2 text-xs focus:border-[#2F7D45] focus:outline-none"
+              title="Kedaluwarsa sampai"
+              className="min-w-0 flex-1 rounded-[10px] border border-[#E4EAE2] bg-white px-3 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
             />
           </div>
         </div>
