@@ -156,9 +156,20 @@ export async function GET(request) {
              LEFT JOIN batch_stok b2 ON b2.id_produk = p2.id_produk
              WHERE p2.is_active = true
              GROUP BY p2.id_produk, p2.stok_minimum
-             HAVING COALESCE(SUM(b2.stok_tersisa) FILTER (WHERE b2.tanggal_kedaluwarsa >= CURRENT_DATE), 0) <= p2.stok_minimum
+             HAVING COALESCE(SUM(b2.stok_tersisa) FILTER (WHERE b2.tanggal_kedaluwarsa >= CURRENT_DATE), 0) > 0
+                AND COALESCE(SUM(b2.stok_tersisa) FILTER (WHERE b2.tanggal_kedaluwarsa >= CURRENT_DATE), 0) <= p2.stok_minimum
            ) sub
-         ) AS produk_stok_menipis
+         ) AS produk_stok_menipis,
+         (
+           SELECT COUNT(*)::int FROM (
+             SELECT p2.id_produk
+             FROM produk p2
+             LEFT JOIN batch_stok b2 ON b2.id_produk = p2.id_produk
+             WHERE p2.is_active = true
+             GROUP BY p2.id_produk
+             HAVING COALESCE(SUM(b2.stok_tersisa) FILTER (WHERE b2.tanggal_kedaluwarsa >= CURRENT_DATE), 0) <= 0
+           ) sub
+         ) AS produk_stok_habis
        FROM batch_stok bs
        JOIN produk p ON p.id_produk = bs.id_produk`,
       [EXPIRY_WARNING_DAYS]

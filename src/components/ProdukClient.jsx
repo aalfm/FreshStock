@@ -353,7 +353,8 @@ export default function ProdukClient({ user }) {
               </thead>
               <tbody className="divide-y divide-[#E4EAE2]">
                 {items.map((item) => {
-                  const isLow = item.stok_tersedia <= item.stok_minimum;
+                  const isOut = item.stok_tersedia <= 0;
+                  const isLow = !isOut && item.stok_tersedia <= item.stok_minimum;
                   return (
                     <tr
                       key={item.id_produk}
@@ -389,6 +390,8 @@ export default function ProdukClient({ user }) {
                       <td className="px-5 py-3.5">
                         {!item.is_active ? (
                           <StatusBadge variant="nonaktif" />
+                        ) : isOut ? (
+                          <StatusBadge variant="habis" />
                         ) : isLow ? (
                           <StatusBadge variant="menipis" />
                         ) : (

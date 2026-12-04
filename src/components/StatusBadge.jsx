@@ -21,6 +21,11 @@ const BADGE_MAP = {
     className: "bg-[#FEF6E7] text-[#B87410] border-[#F6DFB3]",
     Icon: AlertTriangle,
   },
+  habis: {
+    label: "Stok Habis",
+    className: "bg-[#FDECEC] text-[#D84B45] border-[#F6C5C3]",
+    Icon: XCircle,
+  },
   mendekati: {
     label: "Segera Kedaluwarsa",
     className: "bg-[#FEF6E7] text-[#B87410] border-[#F6DFB3]",

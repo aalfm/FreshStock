@@ -36,9 +36,20 @@ export async function GET() {
                LEFT JOIN batch_stok bs ON bs.id_produk = p.id_produk
                WHERE p.is_active = true
                GROUP BY p.id_produk, p.stok_minimum
-               HAVING COALESCE(SUM(bs.stok_tersisa) FILTER (WHERE bs.tanggal_kedaluwarsa >= CURRENT_DATE), 0) <= p.stok_minimum
+               HAVING COALESCE(SUM(bs.stok_tersisa) FILTER (WHERE bs.tanggal_kedaluwarsa >= CURRENT_DATE), 0) > 0
+                  AND COALESCE(SUM(bs.stok_tersisa) FILTER (WHERE bs.tanggal_kedaluwarsa >= CURRENT_DATE), 0) <= p.stok_minimum
              ) sub
            ) AS stok_menipis,
+           (
+             SELECT COUNT(*)::int FROM (
+               SELECT p.id_produk
+               FROM produk p
+               LEFT JOIN batch_stok bs ON bs.id_produk = p.id_produk
+               WHERE p.is_active = true
+               GROUP BY p.id_produk
+               HAVING COALESCE(SUM(bs.stok_tersisa) FILTER (WHERE bs.tanggal_kedaluwarsa >= CURRENT_DATE), 0) <= 0
+             ) sub
+           ) AS stok_habis,
            (
              SELECT COALESCE(SUM(total_harga), 0)::numeric(14,2)
              FROM transaksi
