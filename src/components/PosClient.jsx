@@ -15,6 +15,8 @@ import {
   Lock,
   AlertTriangle,
   CheckCircle2,
+  PauseCircle,
+  PlayCircle,
 } from "lucide-react";
 import AppShell from "./AppShell";
 import FreshStockLogo from "./FreshStockLogo";
@@ -31,6 +33,13 @@ import {
   formatTanggalWaktu,
 } from "@/lib/format";
 import { parseResponseJson } from "@/lib/http";
+import {
+  createPosDraft,
+  getPosDraftStorageKey,
+  loadPosDraftsFromStorage,
+  restorePosDraft,
+  savePosDraftsToStorage,
+} from "@/lib/posDraftCore";
 
 const METODE_PEMBAYARAN = ["Tunai", "QRIS", "Transfer", "Kartu"];
 
@@ -91,6 +100,17 @@ export default function PosClient({ user }) {
   const [newCustomerAlamat, setNewCustomerAlamat] = useState("");
   const [savingCustomer, setSavingCustomer] = useState(false);
 
+  // Hold / Draft Keranjang (localStorage per shift)
+  const [drafts, setDrafts] = useState([]);
+  const [saveDraftModalOpen, setSaveDraftModalOpen] = useState(false);
+  const [draftLabelInput, setDraftLabelInput] = useState("");
+  const [draftListModalOpen, setDraftListModalOpen] = useState(false);
+
+  const draftStorageKey = getPosDraftStorageKey(
+    user?.id_pengguna,
+    activeShift?.id_shift
+  );
+
   const invalidateIdempotencyKey = useCallback(() => {
     idempotencyKeyRef.current = null;
   }, []);
@@ -142,13 +162,27 @@ export default function PosClient({ user }) {
       );
       if (pelRes.ok) setCustomers(pelJson.data || []);
       if (katRes.ok) setCategories(katJson.data || []);
-      if (shiftRes.ok) setActiveShift(shiftJson.data || null);
+      if (shiftRes.ok) {
+        const nextShift = shiftJson.data || null;
+        setActiveShift(nextShift);
+        if (typeof window !== "undefined") {
+          const nextKey = getPosDraftStorageKey(
+            user?.id_pengguna,
+            nextShift?.id_shift
+          );
+          setDrafts(
+            nextKey
+              ? loadPosDraftsFromStorage(window.localStorage, nextKey)
+              : []
+          );
+        }
+      }
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -477,6 +511,106 @@ export default function PosClient({ user }) {
     } finally {
       setSavingCustomer(false);
     }
+  }
+
+  function persistDrafts(nextDrafts) {
+    setDrafts(nextDrafts);
+    if (typeof window !== "undefined" && draftStorageKey) {
+      savePosDraftsToStorage(window.localStorage, draftStorageKey, nextDrafts);
+    }
+  }
+
+  function openSaveDraftModal() {
+    if (!canTransact || cart.length === 0) return;
+    const selectedCustomer = customers.find(
+      (c) => String(c.id_pelanggan) === String(idPelanggan)
+    );
+    setDraftLabelInput(selectedCustomer ? selectedCustomer.nama_pelanggan : "");
+    setSaveDraftModalOpen(true);
+  }
+
+  function handleSaveDraft(e) {
+    e.preventDefault();
+    if (!canTransact || cart.length === 0) return;
+    const selectedCustomer = customers.find(
+      (c) => String(c.id_pelanggan) === String(idPelanggan)
+    );
+    try {
+      const draft = createPosDraft({
+        cart,
+        idPelanggan,
+        customerName: selectedCustomer?.nama_pelanggan || "Pelanggan Umum",
+        metode,
+        label: draftLabelInput,
+      });
+      persistDrafts([draft, ...drafts]);
+      setCart([]);
+      setIdPelanggan("");
+      setUangDibayar("");
+      setConflictAlert("");
+      invalidateIdempotencyKey();
+      setSaveDraftModalOpen(false);
+      setDraftLabelInput("");
+      showToast(
+        `Keranjang "${draft.label}" disimpan ke draft. Silakan layani antrean berikutnya.`,
+        "success"
+      );
+    } catch (err) {
+      showToast(err.message || "Gagal menyimpan draft.", "error");
+    }
+  }
+
+  function handleResumeDraft(draft) {
+    if (!canTransact) {
+      showToast("Buka shift aktif terlebih dahulu sebelum melanjutkan draft.", "warning");
+      return;
+    }
+    if (cart.length > 0) {
+      showToast(
+        "Keranjang saat ini masih berisi item. Selesaikan, tahan ke draft, atau kosongkan terlebih dahulu.",
+        "warning"
+      );
+      return;
+    }
+
+    const restored = restorePosDraft(draft, products);
+    if (restored.cart.length === 0) {
+      showToast(
+        restored.warnings[0] ||
+          "Semua item pada draft tidak lagi tersedia atau stok habis.",
+        "error"
+      );
+      return;
+    }
+
+    setCart(restored.cart);
+    setIdPelanggan(
+      customers.some((c) => String(c.id_pelanggan) === restored.idPelanggan)
+        ? restored.idPelanggan
+        : ""
+    );
+    setMetode(
+      METODE_PEMBAYARAN.includes(restored.metode) ? restored.metode : "Tunai"
+    );
+    setUangDibayar("");
+    setConflictAlert(
+      restored.warnings.length > 0 ? restored.warnings.join(" ") : ""
+    );
+    invalidateIdempotencyKey();
+
+    persistDrafts(drafts.filter((d) => d.id !== draft.id));
+    setDraftListModalOpen(false);
+    showToast(
+      restored.warnings.length > 0
+        ? `Draft "${draft.label}" dimuat dengan penyesuaian stok.`
+        : `Draft "${draft.label}" berhasil dimuat ke keranjang.`,
+      restored.warnings.length > 0 ? "warning" : "success"
+    );
+  }
+
+  function handleDeleteDraft(draftId) {
+    persistDrafts(drafts.filter((d) => d.id !== draftId));
+    showToast("Draft transaksi dihapus.", "info");
   }
 
   async function handleCheckout() {
@@ -842,13 +976,25 @@ export default function PosClient({ user }) {
           {/* Kanan: Keranjang & Checkout */}
           <section className="lg:col-span-5">
             <div className="sticky top-24 fs-card p-5 space-y-4">
-              <div className="flex items-center justify-between border-b border-[#E0EAE3] pb-3.5">
+              <div className="flex items-center justify-between gap-2 border-b border-[#E0EAE3] pb-3.5">
                 <h2 className="text-[15px] font-semibold text-[#172B24]">
                   Keranjang Transaksi
                 </h2>
-                <span className="fs-tabular rounded-[5px] bg-[#DDF5E8] border border-[#B2E6CE] px-2 py-0.5 text-xs font-semibold text-[#087F5B]">
-                  {totalItemsInCart} item
-                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={!canTransact}
+                    onClick={() => setDraftListModalOpen(true)}
+                    className="fs-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1 text-xs disabled:opacity-50"
+                    title="Lihat daftar draft pelanggan"
+                  >
+                    <PauseCircle className="h-3.5 w-3.5 text-[#087F5B]" strokeWidth={1.75} />
+                    <span className="fs-tabular">Draft ({drafts.length})</span>
+                  </button>
+                  <span className="fs-tabular rounded-[5px] bg-[#DDF5E8] border border-[#B2E6CE] px-2 py-0.5 text-xs font-semibold text-[#087F5B]">
+                    {totalItemsInCart} item
+                  </span>
+                </div>
               </div>
 
               {conflictAlert && (
@@ -1087,14 +1233,25 @@ export default function PosClient({ user }) {
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  disabled={!canTransact || cart.length === 0 || submitting}
-                  onClick={handleCheckout}
-                  className="fs-btn-primary w-full px-4 py-3 text-sm"
-                >
-                  {submitting ? "Memproses FEFO..." : "Selesaikan Transaksi"}
-                </button>
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    disabled={!canTransact || cart.length === 0 || submitting}
+                    onClick={handleCheckout}
+                    className="fs-btn-primary w-full px-4 py-3 text-sm"
+                  >
+                    {submitting ? "Memproses FEFO..." : "Selesaikan Transaksi"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canTransact || cart.length === 0 || submitting}
+                    onClick={openSaveDraftModal}
+                    className="fs-btn-secondary inline-flex w-full items-center justify-center gap-1.5 px-4 py-2.5 text-xs"
+                  >
+                    <PauseCircle className="h-4 w-4 text-[#087F5B]" strokeWidth={1.75} />
+                    <span>Tahan ke Draft (Antrean Berikutnya)</span>
+                  </button>
+                </div>
               </div>
             </div>
           </section>
@@ -1597,6 +1754,131 @@ export default function PosClient({ user }) {
                 Transaksi Baru
               </button>
             </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Modal Simpan ke Draft Pelanggan */}
+      <Modal
+        open={saveDraftModalOpen}
+        title="Tahan Keranjang ke Draft"
+        onClose={() => setSaveDraftModalOpen(false)}
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleSaveDraft} className="space-y-4">
+          <p className="text-xs leading-relaxed text-[#718078]">
+            Keranjang saat ini ({totalItemsInCart} item ·{" "}
+            <strong className="fs-tabular text-[#172B24]">
+              {formatRupiah(totalHarga)}
+            </strong>
+            ) akan disimpan sementara tanpa memotong stok agar Anda bisa melayani
+            antrean berikutnya.
+          </p>
+          <div>
+            <label
+              htmlFor="draft-label-input"
+              className="mb-1.5 block text-xs font-semibold text-[#172B24]"
+            >
+              Nama / Ciri Pelanggan (Opsional)
+            </label>
+            <input
+              id="draft-label-input"
+              type="text"
+              value={draftLabelInput}
+              onChange={(e) => setDraftLabelInput(e.target.value)}
+              placeholder="Misal: Ibu Ani - lupa dompet"
+              maxLength={80}
+              className="fs-input w-full px-3.5 py-2.5 text-sm"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setSaveDraftModalOpen(false)}
+              className="fs-btn-secondary px-4 py-2 text-sm"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="fs-btn-primary px-4 py-2 text-sm"
+            >
+              Simpan Draft
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal Daftar Draft Pelanggan */}
+      <Modal
+        open={draftListModalOpen}
+        title={`Daftar Draft Pelanggan (${drafts.length})`}
+        onClose={() => setDraftListModalOpen(false)}
+        maxWidthClass="max-w-lg"
+      >
+        {drafts.length === 0 ? (
+          <EmptyState
+            title="Belum ada draft tersimpan"
+            description="Gunakan tombol Tahan ke Draft pada keranjang jika ada pelanggan yang menunda pembayaran."
+          />
+        ) : (
+          <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+            {drafts.map((draft) => (
+              <div
+                key={draft.id}
+                className="rounded-[10px] border border-[#E0EAE3] bg-[#F7FAF6] p-3.5 space-y-2.5"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-[#172B24]">
+                      {draft.label}
+                    </p>
+                    <p className="fs-tabular text-[11.5px] text-[#718078]">
+                      {draft.customer_name} · {formatTanggalWaktu(draft.created_at)}
+                    </p>
+                  </div>
+                  <span className="fs-tabular shrink-0 text-sm font-bold text-[#087F5B]">
+                    {formatRupiah(draft.total_preview)}
+                  </span>
+                </div>
+
+                <ul className="space-y-1 border-t border-[#E0EAE3] pt-2 text-xs text-[#172B24]">
+                  {draft.items.map((it) => (
+                    <li
+                      key={it.id_produk}
+                      className="flex items-center justify-between gap-2"
+                    >
+                      <span className="truncate">
+                        {it.nama_produk}{" "}
+                        <span className="text-[#718078]">× {it.jumlah}</span>
+                      </span>
+                      <span className="fs-tabular shrink-0 text-[#718078]">
+                        {formatRupiah(it.harga_jual * it.jumlah)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteDraft(draft.id)}
+                    className="inline-flex items-center gap-1 rounded-[8px] border border-[#E0EAE3] bg-white px-3 py-1.5 text-xs font-medium text-[#B9322D] hover:bg-[#FDECEC] transition-colors"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>Hapus</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleResumeDraft(draft)}
+                    className="fs-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
+                  >
+                    <PlayCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>Lanjutkan</span>
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </Modal>

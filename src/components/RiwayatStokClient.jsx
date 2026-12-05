@@ -41,7 +41,7 @@ export default function RiwayatStokClient({ user }) {
       if (dateFrom) params.set("date_from", dateFrom);
       if (dateTo) params.set("date_to", dateTo);
       params.set("page", String(page));
-      params.set("limit", "25");
+      params.set("limit", "7");
 
       const res = await fetch(`/api/riwayat-stok?${params.toString()}`, {
         signal: controller.signal,

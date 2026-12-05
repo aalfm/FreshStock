@@ -89,7 +89,7 @@ export default function ShiftClient({ user }) {
       if (dateFrom) params.set("date_from", dateFrom);
       if (dateTo) params.set("date_to", dateTo);
       params.set("page", String(page));
-      params.set("limit", "15");
+      params.set("limit", "7");
 
       const reqs = [fetch(`/api/shift?${params.toString()}`)];
       if (!isAdmin) {
@@ -123,7 +123,7 @@ export default function ShiftClient({ user }) {
       if (auditKategori) params.set("kategori", auditKategori);
       if (auditSearch.trim()) params.set("search", auditSearch.trim());
       params.set("page", String(auditPage));
-      params.set("limit", "20");
+      params.set("limit", "7");
 
       const res = await fetch(`/api/audit?${params.toString()}`);
       const json = await parseResponseJson(res);

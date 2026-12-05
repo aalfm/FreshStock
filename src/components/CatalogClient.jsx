@@ -5,13 +5,19 @@ import { RotateCcw, Search } from "lucide-react";
 import PublicShell from "./PublicShell";
 import PublicProductCard from "./PublicProductCard";
 import CustomSelect from "./CustomSelect";
+import Pagination from "./Pagination";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
+import { paginateItems } from "@/lib/format";
 
-export default function CatalogClient({
-  user = null,
+const CATALOG_PAGE_SIZE = 8;
+
+export function CatalogSection({
   initialProducts = [],
   initialCategories = [],
   initialFilters = {},
+  embedded = false,
+  selectedKategori = undefined,
+  onKategoriChange = undefined,
 }) {
   const [products, setProducts] = useState(initialProducts);
   const [categories, setCategories] = useState(initialCategories);
@@ -19,15 +25,24 @@ export default function CatalogClient({
   const [error, setError] = useState("");
 
   const [search, setSearch] = useState(initialFilters.search || "");
-  const [kategori, setKategori] = useState(
+  const [internalKategori, setInternalKategori] = useState(
     initialFilters.kategori ? String(initialFilters.kategori) : ""
   );
+  const kategori =
+    selectedKategori !== undefined ? String(selectedKategori) : internalKategori;
+  const setKategori = (val) => {
+    const next = String(val || "");
+    if (onKategoriChange) onKategoriChange(next);
+    if (selectedKategori === undefined) setInternalKategori(next);
+  };
+
   const [ketersediaan, setKetersediaan] = useState(
     initialFilters.ketersediaan || ""
   );
   const [minHarga, setMinHarga] = useState(initialFilters.minHarga || "");
   const [maxHarga, setMaxHarga] = useState(initialFilters.maxHarga || "");
   const [sort, setSort] = useState(initialFilters.sort || "default");
+  const [page, setPage] = useState(1);
 
   const didMountRef = useRef(false);
   const abortRef = useRef(null);
@@ -65,9 +80,11 @@ export default function CatalogClient({
     try {
       const qs = buildQueryString();
       const targetUrl = qs ? `/api/public/katalog?${qs}` : "/api/public/katalog";
-      const browserUrl = qs ? `/katalog?${qs}` : "/katalog";
+      const baseBrowserPath = embedded ? "/" : "/katalog";
+      const browserUrl = qs ? `${baseBrowserPath}?${qs}` : baseBrowserPath;
       if (typeof window !== "undefined") {
-        window.history.replaceState(null, "", browserUrl);
+        const hash = embedded ? "#katalog" : "";
+        window.history.replaceState(null, "", `${browserUrl}${hash}`);
       }
 
       const res = await fetch(targetUrl, { signal: controller.signal });
@@ -76,6 +93,7 @@ export default function CatalogClient({
         throw new Error(json.error || "Gagal memuat katalog produk.");
       }
       setProducts(json.data || []);
+      setPage(1);
       if (Array.isArray(json.categories)) {
         setCategories(json.categories);
       }
@@ -87,7 +105,7 @@ export default function CatalogClient({
         setLoading(false);
       }
     }
-  }, [buildQueryString, priceRangeInvalid]);
+  }, [buildQueryString, priceRangeInvalid, embedded]);
 
   useEffect(() => {
     if (!didMountRef.current) {
@@ -125,33 +143,52 @@ export default function CatalogClient({
       (sort && sort !== "default")
   );
 
+  const { items: pagedProducts, pagination: productPagination } = paginateItems(
+    products,
+    page,
+    CATALOG_PAGE_SIZE
+  );
+
+  function handlePageChange(nextPage) {
+    setPage(nextPage);
+    if (typeof document !== "undefined") {
+      document.getElementById("katalog")?.scrollIntoView({ behavior: "smooth" });
+    }
+  }
+
   return (
-    <PublicShell user={user}>
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
-        {/* Page Heading */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#E0EAE3] pb-5">
-          <div>
-            <p className="text-xs font-semibold text-[#087F5B]">
-              Etalase Publik FreshStock
-            </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-[-0.025em] text-[#172B24] sm:text-3xl">
-              Katalog Produk
-            </h1>
-            <p className="mt-1 text-sm text-[#718078]">
-              Cari produk, bandingkan harga jual, dan cek status ketersediaan
-              terkini dari stok layak jual toko.
-            </p>
-          </div>
-          <p className="fs-tabular shrink-0 text-xs font-medium text-[#718078]">
-            Menampilkan {products.length} produk
+    <section
+      id="katalog"
+      className={
+        embedded
+          ? "mx-auto max-w-7xl px-4 pt-14 sm:px-6 lg:px-8"
+          : "mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8"
+      }
+    >
+      {/* Page Heading */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#E0EAE3] pb-5">
+        <div>
+          <p className="text-xs font-semibold text-[#087F5B]">
+            Etalase Publik FreshStock
+          </p>
+          <h2 className="mt-1 text-xl font-bold tracking-[-0.02em] text-[#172B24] sm:text-2xl">
+            Katalog Produk
+          </h2>
+          <p className="mt-1 text-sm text-[#718078]">
+            Cari produk, bandingkan harga jual, dan cek status ketersediaan
+            terkini dari stok layak jual toko.
           </p>
         </div>
+        <p className="fs-tabular shrink-0 text-xs font-medium text-[#718078]">
+          Menampilkan {products.length} produk
+        </p>
+      </div>
 
-        {/* Unified Filter Bar */}
-        <section
-          aria-label="Filter dan pencarian katalog"
-          className="mt-6 fs-card p-4"
-        >
+      {/* Unified Filter Bar */}
+      <div
+        aria-label="Filter dan pencarian katalog"
+        className="mt-6 fs-card p-4"
+      >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
             {/* Search */}
             <div className="lg:col-span-3">
@@ -302,7 +339,7 @@ export default function CatalogClient({
               </button>
             </div>
           )}
-        </section>
+        </div>
 
         {/* Product Grid Area */}
         <div className="mt-6">
@@ -327,14 +364,40 @@ export default function CatalogClient({
               }
             />
           ) : (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {products.map((product) => (
-                <PublicProductCard key={product.id_produk} product={product} />
-              ))}
-            </div>
+            <>
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {pagedProducts.map((product) => (
+                  <PublicProductCard key={product.id_produk} product={product} />
+                ))}
+              </div>
+              {productPagination.total_pages > 1 && (
+                <div className="fs-card mt-6 overflow-hidden">
+                  <Pagination
+                    pagination={productPagination}
+                    onPageChange={handlePageChange}
+                  />
+                </div>
+              )}
+            </>
           )}
         </div>
-      </div>
+    </section>
+  );
+}
+
+export default function CatalogClient({
+  user = null,
+  initialProducts = [],
+  initialCategories = [],
+  initialFilters = {},
+}) {
+  return (
+    <PublicShell user={user}>
+      <CatalogSection
+        initialProducts={initialProducts}
+        initialCategories={initialCategories}
+        initialFilters={initialFilters}
+      />
     </PublicShell>
   );
 }

@@ -1,38 +1,61 @@
-import Link from "next/link";
-import PublicShell from "./PublicShell";
-import PublicProductCard from "./PublicProductCard";
-import FreshStockMascot from "./FreshStockMascot";
+"use client";
 
-const HIGHLIGHTS = [
+import { useState } from "react";
+import PublicShell from "./PublicShell";
+import FreshStockMascot from "./FreshStockMascot";
+import Pagination from "./Pagination";
+import { CatalogSection } from "./CatalogClient";
+import { paginateItems } from "@/lib/format";
+
+const CATEGORY_PAGE_SIZE = 7;
+
+const PRINCIPLES = [
   {
     code: "01",
-    title: "Ketersediaan Berbasis Stok Nyata",
+    title: "Standar Pengawasan Kesegaran",
     description:
-      "Status Tersedia, Stok Terbatas, dan Stok Habis dihitung langsung dari batch layak jual yang belum melewati kedaluwarsa.",
+      "Setiap produk dikelola menggunakan sistem pencatatan batch dengan prioritas produk paling dekat masa simpannya agar kualitas yang sampai ke pelanggan selalu terjaga.",
   },
   {
     code: "02",
-    title: "Harga Jual Sinkron dengan Kasir",
+    title: "Status Ketersediaan yang Jujur",
     description:
-      "Setiap harga produk pada katalog publik diambil langsung dari master produk yang sama dengan sistem penjualan toko.",
+      "Produk yang melewati tanggal layak konsumsi otomatis diblokir dari perhitungan stok tersedia di katalog maupun sistem kasir toko.",
   },
   {
     code: "03",
-    title: "Pencarian & Filter Terstruktur",
+    title: "Akses Terpisah Publik & Operasional",
     description:
-      "Temukan kebutuhan makanan dan minuman UMKM berdasarkan kategori, rentang harga, dan kesiapan stok dalam hitungan detik.",
+      "Pengunjung dapat menelusuri katalog dan harga tanpa login, sementara pengelola toko dan kasir beroperasi dalam ruang manajemen terproteksi.",
   },
 ];
 
 export default function PublicHomeClient({
   user = null,
   categories = [],
-  featuredProducts = [],
+  initialProducts = [],
+  initialFilters = {},
+  summary = { total_produk: 0, produk_siap_beli: 0, total_kategori: 0 },
 }) {
+  const [selectedKategori, setSelectedKategori] = useState(
+    initialFilters.kategori ? String(initialFilters.kategori) : ""
+  );
+  const [categoryPage, setCategoryPage] = useState(1);
+
+  const { items: pagedCategories, pagination: categoryPagination } =
+    paginateItems(categories, categoryPage, CATEGORY_PAGE_SIZE);
+
+  function jumpToCatalog(kategoriId = "") {
+    setSelectedKategori(String(kategoriId || ""));
+    if (typeof document !== "undefined") {
+      document.getElementById("katalog")?.scrollIntoView({ behavior: "smooth" });
+    }
+  }
+
   return (
     <PublicShell user={user}>
       {/* Section 1: Hero */}
-      <section className="border-b border-[#E0EAE3] bg-white">
+      <section id="beranda" className="border-b border-[#E0EAE3] bg-white">
         <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-12 lg:gap-10 lg:px-8">
           <div className="lg:col-span-7 space-y-5">
             <span className="inline-block rounded-[6px] border border-[#B2E6CE] bg-[#DDF5E8]/70 px-3 py-1 text-xs font-semibold text-[#087F5B]">
@@ -51,18 +74,18 @@ export default function PublicHomeClient({
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link
-                href="/katalog"
+              <a
+                href="#katalog"
                 className="fs-btn-primary inline-flex items-center px-5 py-2.5 text-sm"
               >
                 Jelajahi Katalog
-              </Link>
-              <Link
-                href="/tentang-kami"
+              </a>
+              <a
+                href="#tentang-kami"
                 className="fs-btn-secondary inline-flex items-center px-5 py-2.5 text-sm"
               >
-                Pelajari FreshStock
-              </Link>
+                Tentang Kami
+              </a>
             </div>
           </div>
 
@@ -73,102 +96,65 @@ export default function PublicHomeClient({
       </section>
 
       {/* Section 2: Product Categories */}
-      <section className="mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:px-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#E0EAE3] pb-4">
-          <div>
-            <h2 className="text-xl font-bold tracking-[-0.02em] text-[#172B24] sm:text-2xl">
-              Kategori Produk
-            </h2>
-            <p className="mt-1 text-sm text-[#718078]">
-              Pilih kategori untuk melihat daftar produk yang sesuai di katalog.
+     
+      {/* Section 3: Full Interactive Katalog Produk */}
+      <CatalogSection
+        embedded
+        initialProducts={initialProducts}
+        initialCategories={categories}
+        initialFilters={initialFilters}
+        selectedKategori={selectedKategori}
+        onKategoriChange={setSelectedKategori}
+      />
+
+      {/* Section 4: Tentang Kami & Komitmen FreshStock */}
+      <section
+        id="tentang-kami"
+        className="mx-auto max-w-7xl px-4 pt-14 sm:px-6 lg:px-8 space-y-6"
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 fs-tabular">
+          <div className="fs-card p-5 border-l-[3px] border-l-[#159B68]">
+            <p className="text-xs font-semibold text-[#718078]">
+              Produk Aktif di Katalog
+            </p>
+            <p className="mt-2 text-3xl font-bold text-[#172B24]">
+              {summary.total_produk}
             </p>
           </div>
-          <Link href="/katalog" className="fs-link shrink-0 text-xs sm:text-sm">
-            Semua Kategori
-          </Link>
-        </div>
-
-        {categories.length === 0 ? (
-          <p className="mt-6 text-sm text-[#718078]">
-            Belum ada kategori produk tersedia saat ini.
-          </p>
-        ) : (
-          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {categories.map((cat) => (
-              <Link
-                key={cat.id_kategori}
-                href={`/katalog?kategori=${cat.id_kategori}`}
-                className="fs-card group flex flex-col justify-between border-l-[3px] border-l-[#159B68] p-5 transition-colors hover:border-[#159B68]"
-              >
-                <div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <h3 className="text-base font-semibold text-[#172B24] transition-colors group-hover:text-[#087F5B]">
-                      {cat.nama_kategori}
-                    </h3>
-                    <span className="fs-tabular shrink-0 text-xs font-semibold text-[#087F5B]">
-                      {cat.jumlah_produk} produk
-                    </span>
-                  </div>
-                  <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#718078]">
-                    {cat.deskripsi ||
-                      `Telusuri seluruh produk pada kategori ${cat.nama_kategori}.`}
-                  </p>
-                </div>
-
-                <span className="fs-link mt-4 inline-block w-fit text-xs">
-                  Lihat Kategori
-                </span>
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Section 3: Featured Products */}
-      <section className="mx-auto max-w-7xl px-4 pt-14 sm:px-6 lg:px-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#E0EAE3] pb-4">
-          <div>
-            <h2 className="text-xl font-bold tracking-[-0.02em] text-[#172B24] sm:text-2xl">
-              Produk Pilihan
-            </h2>
-            <p className="mt-1 text-sm text-[#718078]">
-              Produk aktif dari basis data FreshStock lengkap dengan harga jual
-              dan status ketersediaan terkini.
+          <div className="fs-card p-5 border-l-[3px] border-l-[#087F5B]">
+            <p className="text-xs font-semibold text-[#718078]">
+              Produk Siap Tersedia
+            </p>
+            <p className="mt-2 text-3xl font-bold text-[#087F5B]">
+              {summary.produk_siap_beli}
             </p>
           </div>
-          <Link href="/katalog" className="fs-link shrink-0 text-xs sm:text-sm">
-            Lihat Semua Produk
-          </Link>
+          <div className="fs-card p-5 border-l-[3px] border-l-[#B7E36A]">
+            <p className="text-xs font-semibold text-[#718078]">
+              Kategori Pilihan
+            </p>
+            <p className="mt-2 text-3xl font-bold text-[#172B24]">
+              {summary.total_kategori}
+            </p>
+          </div>
         </div>
 
-        {featuredProducts.length === 0 ? (
-          <p className="mt-6 text-sm text-[#718078]">
-            Belum ada produk aktif yang ditampilkan saat ini.
-          </p>
-        ) : (
-          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {featuredProducts.map((product) => (
-              <PublicProductCard key={product.id_produk} product={product} />
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Section 4: Why FreshStock */}
-      <section className="mx-auto max-w-7xl px-4 pt-14 sm:px-6 lg:px-8">
         <div className="fs-card p-6 sm:p-8">
           <div className="max-w-2xl">
-            <h2 className="text-xl font-bold tracking-[-0.02em] text-[#172B24] sm:text-2xl">
-              Mengapa Memeriksa Ketersediaan di FreshStock
+            <p className="text-xs font-semibold text-[#087F5B]">
+              Tentang FreshStock
+            </p>
+            <h2 className="mt-1 text-xl font-bold tracking-[-0.02em] text-[#172B24] sm:text-2xl">
+              Komitmen Pengelolaan FreshStock
             </h2>
             <p className="mt-1.5 text-sm text-[#718078]">
-              Dirancang agar pelanggan mendapatkan informasi produk yang rapi,
-              jujur, dan selaras dengan kondisi stok nyata di toko.
+              Menyatukan kualitas persediaan toko UMKM dengan informasi produk
+              yang rapi, jujur, dan selaras dengan kondisi stok nyata.
             </p>
           </div>
 
           <div className="mt-6 grid grid-cols-1 gap-6 border-t border-[#E0EAE3] pt-6 md:grid-cols-3">
-            {HIGHLIGHTS.map((item) => (
+            {PRINCIPLES.map((item) => (
               <div key={item.code} className="space-y-2">
                 <span className="fs-tabular inline-block text-xs font-bold text-[#087F5B]">
                   {item.code}

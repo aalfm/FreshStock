@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Eye, Search, Ban, Printer, RotateCcw, ShieldCheck } from "lucide-react";
+import { Eye, Search, Ban, Printer, RotateCcw, ShieldCheck, Lock } from "lucide-react";
 import AppShell from "./AppShell";
 import FreshStockLogo from "./FreshStockLogo";
 import StatusBadge from "./StatusBadge";
@@ -23,6 +23,7 @@ export default function TransaksiClient({ user }) {
   const { showToast } = useToast();
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState(null);
+  const [shiftHistoryRestricted, setShiftHistoryRestricted] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -59,7 +60,7 @@ export default function TransaksiClient({ user }) {
       if (dateFrom) params.set("date_from", dateFrom);
       if (dateTo) params.set("date_to", dateTo);
       params.set("page", String(page));
-      params.set("limit", "20");
+      params.set("limit", "7");
 
       const res = await fetch(`/api/transaksi?${params.toString()}`, {
         signal: controller.signal,
@@ -68,6 +69,7 @@ export default function TransaksiClient({ user }) {
       if (!res.ok) throw new Error(json.error || "Gagal memuat transaksi.");
       setItems(json.data);
       setPagination(json.pagination || null);
+      setShiftHistoryRestricted(Boolean(json.shift_history_restricted));
       if (
         json.pagination &&
         json.pagination.total_pages > 0 &&
@@ -267,6 +269,17 @@ export default function TransaksiClient({ user }) {
           )}
         </div>
 
+        {shiftHistoryRestricted && (
+          <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-[#C6DFD0] bg-[#EEF5F0] px-4 py-3 text-xs text-[#172B24]">
+            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#087F5B]" strokeWidth={1.75} />
+            <p className="leading-relaxed">
+              <span className="font-semibold">Mode Blind Closing aktif:</span>{" "}
+              Transaksi pada shift Anda yang sedang berjalan disembunyikan dari daftar umum sampai shift ditutup. Untuk cetak ulang struk atau pengajuan void/refund, masukkan nomor struk lengkap (contoh:{" "}
+              <span className="font-mono font-semibold">TRX-0012</span>) pada kolom pencarian.
+            </p>
+          </div>
+        )}
+
         {/* Table */}
         <div className="fs-card overflow-hidden">
           {loading ? (
@@ -279,7 +292,11 @@ export default function TransaksiClient({ user }) {
             <div className="p-4">
               <EmptyState
                 title="Belum ada transaksi pada periode ini"
-                description="Transaksi yang dicatat melalui POS akan muncul di sini."
+                description={
+                  shiftHistoryRestricted && !search.trim()
+                    ? "Transaksi shift yang sedang berjalan disembunyikan hingga shift ditutup. Cari nomor struk lengkap (misal TRX-0012) jika perlu mencetak ulang struk."
+                    : "Transaksi yang dicatat melalui POS akan muncul di sini."
+                }
               />
             </div>
           ) : (

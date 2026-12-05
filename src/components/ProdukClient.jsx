@@ -17,10 +17,18 @@ import Modal from "./Modal";
 import CustomSelect from "./CustomSelect";
 import FileUploadField from "./FileUploadField";
 import ProductImage from "./ProductImage";
+import Pagination from "./Pagination";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
 import { useToast } from "./ToastProvider";
-import { formatRupiah, formatTanggal, getBatchExpiryStatus } from "@/lib/format";
+import {
+  formatRupiah,
+  formatTanggal,
+  getBatchExpiryStatus,
+  paginateItems,
+} from "@/lib/format";
 import { parseResponseJson } from "@/lib/http";
+
+const PRODUCT_PAGE_SIZE = 7;
 
 const EMPTY_FORM = {
   id_kategori: "",
@@ -40,6 +48,8 @@ export default function ProdukClient({ user }) {
 
   const [search, setSearch] = useState("");
   const [filterKategori, setFilterKategori] = useState("");
+  const [page, setPage] = useState(1);
+  const [detailBatchPage, setDetailBatchPage] = useState(1);
   const abortRef = useRef(null);
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -109,6 +119,7 @@ export default function ProdukClient({ user }) {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal memuat produk.");
       setItems(json.data);
+      setPage(1);
     } catch (err) {
       if (err.name === "AbortError") return;
       setError(err.message);
@@ -189,6 +200,7 @@ export default function ProdukClient({ user }) {
     detailAbortRef.current = controller;
 
     setDetailLoading(true);
+    setDetailBatchPage(1);
     setDetailData({ loading: true });
     try {
       const res = await fetch(`/api/produk/${idProduk}`, {
@@ -353,6 +365,18 @@ export default function ProdukClient({ user }) {
     ? ""
     : photoPreviewUrl || existingImageUrl || "";
 
+  const { items: pagedItems, pagination: productPagination } = paginateItems(
+    items,
+    page,
+    PRODUCT_PAGE_SIZE
+  );
+  const { items: pagedDetailBatches, pagination: detailBatchPagination } =
+    paginateItems(
+      detailData?.batches || [],
+      detailBatchPage,
+      PRODUCT_PAGE_SIZE
+    );
+
   return (
     <AppShell
       user={user}
@@ -439,6 +463,7 @@ export default function ProdukClient({ user }) {
             />
           </div>
         ) : (
+          <>
           <div className="overflow-x-auto">
             <table className="fs-table">
               <thead>
@@ -454,7 +479,7 @@ export default function ProdukClient({ user }) {
                 </tr>
               </thead>
               <tbody>
-                {items.map((item) => {
+                {pagedItems.map((item) => {
                   const isOut = item.stok_tersedia <= 0;
                   const isLow = !isOut && item.stok_tersedia <= item.stok_minimum;
                   return (
@@ -563,6 +588,8 @@ export default function ProdukClient({ user }) {
               </tbody>
             </table>
           </div>
+          <Pagination pagination={productPagination} onPageChange={setPage} />
+        </>
         )}
       </div>
 
@@ -813,7 +840,7 @@ export default function ProdukClient({ user }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {detailData.batches.map((b) => {
+                      {pagedDetailBatches.map((b) => {
                         const statusCode =
                           b.status_batch ||
                           getBatchExpiryStatus(b.tanggal_kedaluwarsa).code;
@@ -848,6 +875,10 @@ export default function ProdukClient({ user }) {
                       })}
                     </tbody>
                   </table>
+                  <Pagination
+                    pagination={detailBatchPagination}
+                    onPageChange={setDetailBatchPage}
+                  />
                 </div>
               )}
             </div>
