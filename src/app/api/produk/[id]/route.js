@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import { isPositiveSafeInt, mapPgError, parseJsonBody, query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { EXPIRY_WARNING_DAYS } from "@/lib/format";
+import {
+  deleteUploadedProductImage,
+  validateProductImageUrl,
+} from "@/lib/productMediaCore";
+import { resolvePublicImage } from "@/lib/publicCatalogCore";
 
 export async function GET(_request, { params }) {
   const { error } = await requireAuth(["admin", "kasir"]);
@@ -60,9 +65,12 @@ export async function GET(_request, { params }) {
       [idProduk, EXPIRY_WARNING_DAYS]
     );
 
+    const product = prodRes.rows[0];
     return NextResponse.json({
       data: {
-        ...prodRes.rows[0],
+        ...product,
+        gambar_url:
+          product.gambar_url || resolvePublicImage(product.nama_produk),
         batches: batchRes.rows,
       },
     });
@@ -122,6 +130,18 @@ export async function PATCH(request, { params }) {
       });
     }
 
+    const existingRes = await query(
+      `SELECT id_produk, gambar_url FROM produk WHERE id_produk = $1`,
+      [idProduk]
+    );
+    if (existingRes.rowCount === 0) {
+      return NextResponse.json(
+        { error: "Produk tidak ditemukan." },
+        { status: 404 }
+      );
+    }
+    const previousGambarUrl = existingRes.rows[0].gambar_url || null;
+
     const id_kategori = Number(body?.id_kategori);
     const nama_produk = String(body?.nama_produk || "").trim();
     const deskripsi = String(body?.deskripsi ?? "").trim() || null;
@@ -133,6 +153,17 @@ export async function PATCH(request, { params }) {
         : Number(body.stok_minimum);
     const is_active =
       typeof body?.is_active === "boolean" ? body.is_active : null;
+
+    let nextGambarUrl = previousGambarUrl;
+    if (body?.remove_image === true) {
+      nextGambarUrl = null;
+    } else if (body?.gambar_url !== undefined) {
+      const { url, error: imgErr } = validateProductImageUrl(body.gambar_url);
+      if (imgErr) {
+        return NextResponse.json({ error: imgErr }, { status: 400 });
+      }
+      nextGambarUrl = url;
+    }
 
     if (!isPositiveSafeInt(id_kategori)) {
       return NextResponse.json(
@@ -184,9 +215,10 @@ export async function PATCH(request, { params }) {
            harga_jual = $4,
            satuan = $5,
            stok_minimum = $6,
-           is_active = COALESCE($7, is_active)
-       WHERE id_produk = $8
-       RETURNING id_produk, id_kategori, nama_produk, deskripsi, harga_jual, satuan, stok_minimum, is_active`,
+           gambar_url = $7,
+           is_active = COALESCE($8, is_active)
+       WHERE id_produk = $9
+       RETURNING id_produk, id_kategori, nama_produk, deskripsi, harga_jual, satuan, stok_minimum, gambar_url, is_active`,
       [
         id_kategori,
         nama_produk,
@@ -194,16 +226,14 @@ export async function PATCH(request, { params }) {
         harga_jual,
         satuan,
         stok_minimum,
+        nextGambarUrl,
         is_active,
         idProduk,
       ]
     );
 
-    if (res.rowCount === 0) {
-      return NextResponse.json(
-        { error: "Produk tidak ditemukan." },
-        { status: 404 }
-      );
+    if (previousGambarUrl && previousGambarUrl !== nextGambarUrl) {
+      deleteUploadedProductImage(previousGambarUrl);
     }
 
     return NextResponse.json({
@@ -243,7 +273,7 @@ export async function DELETE(_request, { params }) {
     const idProduk = Number(id);
 
     const res = await query(
-      `DELETE FROM produk WHERE id_produk = $1 RETURNING id_produk`,
+      `DELETE FROM produk WHERE id_produk = $1 RETURNING id_produk, gambar_url`,
       [idProduk]
     );
     if (res.rowCount === 0) {
@@ -251,6 +281,10 @@ export async function DELETE(_request, { params }) {
         { error: "Produk tidak ditemukan." },
         { status: 404 }
       );
+    }
+
+    if (res.rows[0].gambar_url) {
+      deleteUploadedProductImage(res.rows[0].gambar_url);
     }
 
     return NextResponse.json({ message: "Produk berhasil dihapus." });

@@ -1,28 +1,40 @@
 import { withTransaction } from "./db";
 import {
   BusinessError,
+  CANCEL_TYPES,
   METODE_PEMBAYARAN_LIST,
   executeBatchStockAdjustment,
   executeCancelTransaction,
   executeSaleTransaction,
+  recordAuditLog,
   recordStockMovement,
 } from "./fefoCore";
 
-export { BusinessError, METODE_PEMBAYARAN_LIST, recordStockMovement };
+export {
+  BusinessError,
+  CANCEL_TYPES,
+  METODE_PEMBAYARAN_LIST,
+  recordAuditLog,
+  recordStockMovement,
+};
 
 /**
- * Membuat transaksi penjualan secara atomik dengan alokasi batch FEFO
- * (First Expired, First Out) dan penguncian baris FOR UPDATE.
+ * Membuat transaksi penjualan secara atomik dengan penguncian shift, idempotency,
+ * alokasi batch FEFO, dan penguncian baris FOR UPDATE.
  */
 export async function createSaleTransaction(params) {
   return executeSaleTransaction(withTransaction, params);
 }
 
 /**
- * Membatalkan transaksi berhasil dan mengembalikan stok ke batch asal secara atomik.
+ * Membatalkan / void / refund transaksi berhasil dan mengembalikan stok secara atomik.
  */
-export async function cancelSaleTransaction(idTransaksi, idPengguna = null) {
-  return executeCancelTransaction(withTransaction, idTransaksi, idPengguna);
+export async function cancelSaleTransaction(
+  idTransaksi,
+  idPengguna = null,
+  options = {}
+) {
+  return executeCancelTransaction(withTransaction, idTransaksi, idPengguna, options);
 }
 
 /**

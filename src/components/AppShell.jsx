@@ -15,6 +15,7 @@ import {
   BarChart3,
   History,
   UserCog,
+  Clock,
   LogOut,
   Menu,
   X,
@@ -85,6 +86,12 @@ const MENU_GROUPS = [
         href: "/transaksi",
         label: "Riwayat Transaksi",
         icon: ReceiptText,
+        roles: ["admin", "kasir"],
+      },
+      {
+        href: "/shift",
+        label: "Shift & Rekonsiliasi",
+        icon: Clock,
         roles: ["admin", "kasir"],
       },
       {

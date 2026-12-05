@@ -54,6 +54,10 @@ export function sanitizePublicProduct(row) {
     row.stok_tersedia,
     row.stok_minimum
   );
+  const storedImg =
+    typeof row.gambar_url === "string" && row.gambar_url.trim()
+      ? row.gambar_url.trim()
+      : null;
   return {
     id_produk: Number(row.id_produk),
     id_kategori: Number(row.id_kategori),
@@ -64,7 +68,7 @@ export function sanitizePublicProduct(row) {
     satuan: row.satuan,
     availability_status: availability.code,
     availability_label: availability.label,
-    gambar_url: resolvePublicImage(row.nama_produk),
+    gambar_url: storedImg || resolvePublicImage(row.nama_produk),
   };
 }
 

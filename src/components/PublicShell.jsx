@@ -134,49 +134,52 @@ export default function PublicShell({ user = null, children }) {
       <main className="flex-1">{children}</main>
 
       {/* Editorial Product Storefront Footer */}
-      <footer className="mt-16 border-t border-[#E0EAE3] bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
-            <div className="md:col-span-5 space-y-3">
-              <FreshStockLogo
-                variant="light"
-                size="md"
-                subtitle="Katalog & Persediaan Segar UMKM"
-              />
-              <p className="max-w-sm text-sm leading-relaxed text-[#718078]">
+      <footer className="mt-16 border-t border-[#DCE8DF] bg-white">
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
+          <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-[minmax(0,42fr)_minmax(0,25fr)_minmax(0,33fr)] md:gap-8 lg:gap-12">
+            {/* Column 1 — Brand Identity (42%) */}
+            <div className="space-y-3.5">
+              <Link href="/" className="inline-flex rounded-[6px]">
+                <FreshStockLogo
+                  variant="light"
+                  size="md"
+                  subtitle="Katalog & Persediaan Segar UMKM"
+                />
+              </Link>
+              <p className="max-w-sm text-[13px] leading-[1.65] text-[#718078]">
                 Informasi katalog produk, harga jual transparan, dan status
-                ketersediaan stok nyata yang tersinkron langsung dengan sistem
+                ketersediaan stok yang tersinkron langsung dengan sistem
                 inventori FreshStock.
               </p>
             </div>
 
-            <div className="md:col-span-3 space-y-3">
-              <p className="text-xs font-semibold text-[#172B24]">
+            {/* Column 2 — Navigasi Publik (25%) */}
+            <div>
+              <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-[#172B24]">
                 Navigasi Publik
-              </p>
-              <ul className="space-y-2 text-sm">
-                <li>
-                  <Link href="/" className="fs-link text-sm font-medium">
-                    Beranda
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/katalog" className="fs-link text-sm font-medium">
-                    Katalog Produk
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/tentang-kami"
-                    className="fs-link text-sm font-medium"
-                  >
-                    Tentang Kami
-                  </Link>
-                </li>
+              </h2>
+              <ul className="mt-3.5 space-y-2.5">
+                {NAV_LINKS.map((item) => {
+                  const active = isActive(item.href);
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        className={`inline-block text-sm transition-colors ${
+                          active
+                            ? "font-semibold text-[#087F5B]"
+                            : "font-medium text-[#718078] hover:text-[#087F5B]"
+                        }`}
+                      >
+                        {item.label}
+                      </Link>
+                    </li>
+                  );
+                })}
                 <li>
                   <Link
                     href={user ? dashboardHref : "/login"}
-                    className="fs-link text-sm font-medium"
+                    className="inline-block text-sm font-medium text-[#718078] transition-colors hover:text-[#087F5B]"
                   >
                     {user ? dashboardLabel : "Masuk Staf & Admin"}
                   </Link>
@@ -184,25 +187,34 @@ export default function PublicShell({ user = null, children }) {
               </ul>
             </div>
 
-            <div className="md:col-span-4 space-y-3 text-sm text-[#718078]">
-              <p className="text-xs font-semibold text-[#172B24]">
+            {/* Column 3 — Informasi Toko (33%) */}
+            <div>
+              <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-[#172B24]">
                 Informasi Toko
-              </p>
-              <p>FreshStock Market UMKM</p>
-              <p>Jam Layanan Toko: Senin - Minggu, 08.00 - 21.00 WIB</p>
-              <p className="text-xs leading-relaxed">
-                Status ketersediaan pada katalog dihitung otomatis dari batch
-                layak jual yang belum melewati tanggal kedaluwarsa.
-              </p>
+              </h2>
+              <div className="mt-3.5 space-y-3">
+                <div className="space-y-1">
+                  <p className="text-sm font-medium text-[#172B24]">
+                    FreshStock Market UMKM.
+                  </p>
+                  <p className="text-[13px] leading-relaxed text-[#718078]">
+                    Jam Layanan Toko: Senin–Minggu, 08.00–21.00 WIB.
+                  </p>
+                </div>
+                <p className="text-[13px] leading-[1.6] text-[#718078]">
+                  Status ketersediaan pada katalog dihitung otomatis dari batch
+                  layak jual yang belum melewati tanggal kedaluwarsa.
+                </p>
+              </div>
             </div>
           </div>
 
-          <div className="mt-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-t border-[#E0EAE3] pt-6 text-xs text-[#718078]">
-            <span>
-              © {new Date().getFullYear()} FreshStock. Platform Katalog &
-              Persediaan Segar.
-            </span>
-            <span>Harga katalog tersinkron langsung dengan POS toko.</span>
+          {/* Bottom Copyright Divider & Row */}
+          <div className="mt-9 flex flex-col items-start justify-between gap-2 border-t border-[#DCE8DF] pt-5 text-xs text-[#718078] sm:flex-row sm:items-center sm:gap-4">
+            <p>© 2026 FreshStock. Platform Katalog & Persediaan Segar.</p>
+            <p className="sm:text-right">
+              Harga katalog tersinkron langsung dengan POS toko.
+            </p>
           </div>
         </div>
       </footer>

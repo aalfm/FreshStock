@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { ensureSchema } from "./ensureSchema.js";
 
 const globalForPg = globalThis;
 
@@ -38,6 +39,7 @@ export function getPool() {
  * @param {any[]} [params]
  */
 export async function query(text, params = []) {
+  await ensureSchema();
   return getPool().query(text, params);
 }
 
@@ -48,6 +50,7 @@ export async function query(text, params = []) {
  * @returns {Promise<T>}
  */
 export async function withTransaction(callback) {
+  await ensureSchema();
   const client = await getPool().connect();
   try {
     await client.query("BEGIN");

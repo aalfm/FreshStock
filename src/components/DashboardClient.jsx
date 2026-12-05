@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PackagePlus } from "lucide-react";
 import AppShell from "./AppShell";
 import StatusBadge from "./StatusBadge";
+import ProductImage from "./ProductImage";
 import { ErrorState, LoadingState } from "./DataState";
 import {
   formatNoTransaksi,
@@ -48,6 +49,9 @@ export default function DashboardClient({ user }) {
     1,
     ...(data?.top_products || []).map((p) => Number(p.total_terjual || 0))
   );
+
+  const outOfStock = data?.out_of_stock || [];
+  const lowStock = data?.low_stock || [];
 
   return (
     <AppShell
@@ -96,7 +100,7 @@ export default function DashboardClient({ user }) {
               </div>
 
               <div className="mt-5 pt-4 border-t border-white/15 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-6 fs-tabular">
+                <div className="flex flex-wrap items-center gap-5 fs-tabular">
                   <div>
                     <span className="block text-[11px] text-[#A8D5BF]">
                       Batch Segera Exp
@@ -114,11 +118,25 @@ export default function DashboardClient({ user }) {
                       {data.expired_batches.length} batch
                     </span>
                   </div>
+                  <div className="h-7 w-px bg-white/15" />
+                  <div>
+                    <span className="block text-[11px] text-[#A8D5BF]">
+                      Shift Kasir Aktif
+                    </span>
+                    <span className="text-base font-bold text-white">
+                      {data.shift_summary?.shift_aktif ?? 0} shift
+                    </span>
+                  </div>
                 </div>
 
-                <Link href="/laporan" className="fs-link-light text-xs">
-                  Laporan
-                </Link>
+                <div className="flex items-center gap-4">
+                  <Link href="/shift" className="fs-link-light text-xs">
+                    Audit Shift
+                  </Link>
+                  <Link href="/laporan" className="fs-link-light text-xs">
+                    Laporan
+                  </Link>
+                </div>
               </div>
             </section>
 
@@ -171,11 +189,11 @@ export default function DashboardClient({ user }) {
                 <span className="text-xs font-semibold text-[#718078]">
                   Produk Stok Menipis
                 </span>
-                <p className="fs-tabular mt-2.5 text-[26px] font-bold tracking-[-0.02em] text-[#172B24]">
+                <p className="fs-tabular mt-2.5 text-[26px] font-bold tracking-[-0.02em] text-[#9A5B0C]">
                   {data.metrics.stok_menipis}
                 </p>
                 <p className="mt-1 text-xs text-[#718078]">
-                  Di bawah atau sama batas minimum
+                  Stok &gt; 0 s.d. batas minimum
                 </p>
               </Link>
 
@@ -190,7 +208,7 @@ export default function DashboardClient({ user }) {
                 <span className="text-xs font-semibold text-[#718078]">
                   Produk Stok Habis
                 </span>
-                <p className="fs-tabular mt-2.5 text-[26px] font-bold tracking-[-0.02em] text-[#172B24]">
+                <p className="fs-tabular mt-2.5 text-[26px] font-bold tracking-[-0.02em] text-[#B9322D]">
                   {data.metrics.stok_habis}
                 </p>
                 <p className="mt-1 text-xs text-[#718078]">
@@ -200,50 +218,228 @@ export default function DashboardClient({ user }) {
             </div>
           </div>
 
-          {/* Watchlist: Batch Alerts & Low Stock */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <section className="lg:col-span-6 fs-card p-5">
-              <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-[#E0EAE3]">
-                <h2 className="text-[15px] font-semibold text-[#172B24]">
-                  Mendekati Kedaluwarsa (≤ {data.warning_days ?? 7} Hari)
-                </h2>
-                <Link
-                  href="/inventori?status=mendekati"
-                  className="fs-link text-xs"
-                >
-                  Lihat Semua
-                </Link>
-              </div>
-              {data.expiring_soon.length === 0 ? (
-                <p className="mt-4 text-sm text-[#718078]">
-                  Tidak ada batch yang mendekati kedaluwarsa dalam{" "}
-                  {data.warning_days ?? 7} hari ke depan.
-                </p>
-              ) : (
-                <div className="divide-y divide-[#E0EAE3]">
-                  {data.expiring_soon.map((b) => (
-                    <div
-                      key={b.id_batch}
-                      className="flex items-center justify-between gap-3 py-3 first:pt-3.5 last:pb-0"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-[#172B24]">
-                          {b.nama_produk}
-                        </p>
-                        <p className="fs-tabular text-xs text-[#718078]">
-                          Batch #{b.id_batch} · Sisa {b.stok_tersisa}{" "}
-                          {b.satuan} · Exp:{" "}
-                          {formatTanggal(b.tanggal_kedaluwarsa)}
-                        </p>
-                      </div>
-                      <StatusBadge variant="mendekati" />
-                    </div>
-                  ))}
+          {/* 3-Category Stock Status Summary Strip */}
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="fs-card border-l-[3px] border-l-[#D84B45] p-4 flex items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <StatusBadge variant="habis" />
+                  <span className="text-xs text-[#718078]">Stok = 0</span>
                 </div>
-              )}
-            </section>
+                <p className="mt-1.5 text-xs text-[#718078]">
+                  Tidak tersedia dijual; perlu restok segera.
+                </p>
+              </div>
+              <span className="fs-tabular text-2xl font-bold text-[#B9322D]">
+                {data.metrics.stok_habis}
+              </span>
+            </div>
 
+            <div className="fs-card border-l-[3px] border-l-[#D98218] p-4 flex items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <StatusBadge variant="menipis" />
+                  <span className="text-xs text-[#718078]">
+                    1 s.d. batas minimum
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs text-[#718078]">
+                  Menipis mendekati atau sama batas aman.
+                </p>
+              </div>
+              <span className="fs-tabular text-2xl font-bold text-[#9A5B0C]">
+                {data.metrics.stok_menipis}
+              </span>
+            </div>
+
+            <div className="fs-card border-l-[3px] border-l-[#087F5B] p-4 flex items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <StatusBadge variant="aman" />
+                  <span className="text-xs text-[#718078]">
+                    Di atas batas minimum
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs text-[#718078]">
+                  Persediaan layak jual berada pada level aman.
+                </p>
+              </div>
+              <span className="fs-tabular text-2xl font-bold text-[#087F5B]">
+                {data.metrics.stok_aman ?? 0}
+              </span>
+            </div>
+          </div>
+
+          {/* Watchlist: Product Stock Alerts (Out of Stock & Low Stock) + Batch Expiry */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Left Watchlist Column: Out of Stock (separated!) + Low Stock */}
             <div className="lg:col-span-6 space-y-6">
+              <section className="fs-card border-l-[3px] border-l-[#D84B45] p-5">
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E0EAE3]">
+                  <div>
+                    <h2 className="text-[15px] font-semibold text-[#172B24]">
+                      Produk Stok Habis ({data.metrics.stok_habis})
+                    </h2>
+                    <p className="text-xs text-[#718078]">
+                      Stok layak jual = 0; segera lakukan pencatatan stok masuk.
+                    </p>
+                  </div>
+                  <Link href="/stok-masuk" className="fs-link text-xs shrink-0">
+                    Stok Masuk
+                  </Link>
+                </div>
+
+                {outOfStock.length === 0 ? (
+                  <p className="mt-3.5 text-sm text-[#718078]">
+                    Tidak ada produk yang kehabisan stok saat ini.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[#E0EAE3]">
+                    {outOfStock.map((p) => (
+                      <div
+                        key={p.id_produk}
+                        className="flex items-center justify-between gap-3 py-3 first:pt-3.5 last:pb-0"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-[6px] border border-[#E0EAE3]">
+                            <ProductImage
+                              src={p.gambar_url}
+                              alt={p.nama_produk}
+                              aspectClass="aspect-square"
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-[#172B24]">
+                              {p.nama_produk}
+                            </p>
+                            <p className="fs-tabular text-xs text-[#718078]">
+                              Stok: 0 {p.satuan} · Min: {p.stok_minimum}
+                              {Number(p.stok_kedaluwarsa) > 0
+                                ? ` · ${p.stok_kedaluwarsa} unit kedaluwarsa`
+                                : ""}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <StatusBadge variant="habis" />
+                          <Link
+                            href={`/stok-masuk?id_produk=${p.id_produk}`}
+                            className="rounded-[6px] border border-[#B2E6CE] bg-[#DDF5E8]/70 px-2.5 py-1 text-xs font-semibold text-[#087F5B] hover:bg-[#DDF5E8] transition-colors"
+                          >
+                            Restok
+                          </Link>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <section className="fs-card border-l-[3px] border-l-[#D98218] p-5">
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E0EAE3]">
+                  <div>
+                    <h2 className="text-[15px] font-semibold text-[#172B24]">
+                      Produk Stok Menipis ({data.metrics.stok_menipis})
+                    </h2>
+                    <p className="text-xs text-[#718078]">
+                      Stok di atas 0 tetapi kurang dari atau sama batas minimum.
+                    </p>
+                  </div>
+                  <Link href="/produk" className="fs-link text-xs shrink-0">
+                    Kelola Produk
+                  </Link>
+                </div>
+
+                {lowStock.length === 0 ? (
+                  <p className="mt-3.5 text-sm text-[#718078]">
+                    Tidak ada produk aktif pada kategori stok menipis.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[#E0EAE3]">
+                    {lowStock.map((p) => (
+                      <div
+                        key={p.id_produk}
+                        className="flex items-center justify-between gap-3 py-3 first:pt-3.5 last:pb-0"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-[6px] border border-[#E0EAE3]">
+                            <ProductImage
+                              src={p.gambar_url}
+                              alt={p.nama_produk}
+                              aspectClass="aspect-square"
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-[#172B24]">
+                              {p.nama_produk}
+                            </p>
+                            <p className="fs-tabular text-xs text-[#718078]">
+                              Layak jual: {p.stok_tersedia} {p.satuan} · Min:{" "}
+                              {p.stok_minimum}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <StatusBadge variant="menipis" />
+                          <Link
+                            href={`/stok-masuk?id_produk=${p.id_produk}`}
+                            className="rounded-[6px] border border-[#E0EAE3] bg-white px-2.5 py-1 text-xs font-semibold text-[#172B24] hover:border-[#159B68] hover:text-[#087F5B] transition-colors"
+                          >
+                            Tambah
+                          </Link>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+
+            {/* Right Watchlist Column: FEFO Batch Alerts */}
+            <div className="lg:col-span-6 space-y-6">
+              <section className="fs-card p-5">
+                <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-[#E0EAE3]">
+                  <h2 className="text-[15px] font-semibold text-[#172B24]">
+                    Mendekati Kedaluwarsa (≤ {data.warning_days ?? 7} Hari)
+                  </h2>
+                  <Link
+                    href="/inventori?status=mendekati"
+                    className="fs-link text-xs"
+                  >
+                    Lihat Semua
+                  </Link>
+                </div>
+                {data.expiring_soon.length === 0 ? (
+                  <p className="mt-4 text-sm text-[#718078]">
+                    Tidak ada batch yang mendekati kedaluwarsa dalam{" "}
+                    {data.warning_days ?? 7} hari ke depan.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[#E0EAE3]">
+                    {data.expiring_soon.map((b) => (
+                      <div
+                        key={b.id_batch}
+                        className="flex items-center justify-between gap-3 py-3 first:pt-3.5 last:pb-0"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-[#172B24]">
+                            {b.nama_produk}
+                          </p>
+                          <p className="fs-tabular text-xs text-[#718078]">
+                            Batch #{b.id_batch} · Sisa {b.stok_tersisa}{" "}
+                            {b.satuan} · Exp:{" "}
+                            {formatTanggal(b.tanggal_kedaluwarsa)}
+                          </p>
+                        </div>
+                        <StatusBadge variant="mendekati" />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
               <section className="fs-card p-5">
                 <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E0EAE3]">
                   <h2 className="text-[15px] font-semibold text-[#172B24]">
@@ -283,50 +479,6 @@ export default function DashboardClient({ user }) {
                   </div>
                 )}
               </section>
-
-              <section className="fs-card p-5">
-                <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E0EAE3]">
-                  <h2 className="text-[15px] font-semibold text-[#172B24]">
-                    Produk Stok Menipis & Habis
-                  </h2>
-                  <Link
-                    href="/produk"
-                    className="fs-link text-xs"
-                  >
-                    Kelola Produk
-                  </Link>
-                </div>
-                {data.low_stock.length === 0 ? (
-                  <p className="mt-3.5 text-sm text-[#718078]">
-                    Seluruh produk memiliki stok layak jual di atas batas
-                    minimum.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-[#E0EAE3]">
-                    {data.low_stock.map((p) => (
-                      <div
-                        key={p.id_produk}
-                        className="flex items-center justify-between gap-3 py-3 first:pt-3.5 last:pb-0"
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-[#172B24]">
-                            {p.nama_produk}
-                          </p>
-                          <p className="fs-tabular text-xs text-[#718078]">
-                            Layak jual: {p.stok_tersedia} {p.satuan} (Min:{" "}
-                            {p.stok_minimum})
-                          </p>
-                        </div>
-                        {p.stok_tersedia <= 0 ? (
-                          <StatusBadge variant="habis" />
-                        ) : (
-                          <StatusBadge variant="menipis" />
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
             </div>
           </div>
 
@@ -337,10 +489,7 @@ export default function DashboardClient({ user }) {
                 <h2 className="text-[15px] font-semibold text-[#172B24]">
                   Tren Penjualan 7 Hari Terakhir
                 </h2>
-                <Link
-                  href="/laporan"
-                  className="fs-link text-xs"
-                >
+                <Link href="/laporan" className="fs-link text-xs">
                   Buka Laporan
                 </Link>
               </div>
@@ -377,7 +526,9 @@ export default function DashboardClient({ user }) {
                               : "fs-primary-gradient opacity-90 group-hover:opacity-100"
                           }`}
                           style={{ height: `${val === 0 ? 4 : pct}%` }}
-                          title={`${formatTanggal(day.tanggal)}: ${formatRupiah(val)} (${day.jumlah_transaksi} transaksi)`}
+                          title={`${formatTanggal(day.tanggal)}: ${formatRupiah(
+                            val
+                          )} (${day.jumlah_transaksi} transaksi)`}
                         />
                       </div>
                       <span className="fs-tabular text-[11px] font-medium text-[#718078]">
@@ -446,10 +597,7 @@ export default function DashboardClient({ user }) {
               <h2 className="text-[15px] font-semibold text-[#172B24]">
                 Transaksi Terbaru
               </h2>
-              <Link
-                href="/transaksi"
-                className="fs-link text-xs"
-              >
+              <Link href="/transaksi" className="fs-link text-xs">
                 Lihat Riwayat
               </Link>
             </div>
@@ -464,6 +612,7 @@ export default function DashboardClient({ user }) {
                     <tr>
                       <th>No. Transaksi</th>
                       <th>Tanggal</th>
+                      <th>Kasir</th>
                       <th>Pelanggan</th>
                       <th>Metode</th>
                       <th>Total</th>
@@ -479,7 +628,10 @@ export default function DashboardClient({ user }) {
                         <td className="fs-tabular text-[#718078] whitespace-nowrap">
                           {formatTanggalWaktu(t.tanggal_transaksi)}
                         </td>
-                        <td className="font-medium text-[#172B24] max-w-[220px] truncate">
+                        <td className="text-[#718078] whitespace-nowrap">
+                          {t.nama_kasir || "-"}
+                        </td>
+                        <td className="font-medium text-[#172B24] max-w-[200px] truncate">
                           {t.nama_pelanggan}
                         </td>
                         <td className="text-[#718078] whitespace-nowrap">

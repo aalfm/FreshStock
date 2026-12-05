@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { isPositiveSafeInt, mapPgError, parseJsonBody, query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
+import { validateProductImageUrl } from "@/lib/productMediaCore";
+import { resolvePublicImage } from "@/lib/publicCatalogCore";
 
 export async function GET(request) {
   const { error } = await requireAuth(["admin", "kasir"]);
@@ -48,6 +50,7 @@ export async function GET(request) {
          p.harga_jual,
          p.satuan,
          p.stok_minimum,
+         p.gambar_url,
          p.is_active,
          COALESCE(
            SUM(bs.stok_tersisa) FILTER (WHERE bs.tanggal_kedaluwarsa >= CURRENT_DATE),
@@ -64,12 +67,17 @@ export async function GET(request) {
        GROUP BY
          p.id_produk, p.id_kategori, k.nama_kategori,
          p.nama_produk, p.deskripsi, p.harga_jual, p.satuan,
-         p.stok_minimum, p.is_active
+         p.stok_minimum, p.gambar_url, p.is_active
        ORDER BY p.is_active DESC, p.nama_produk ASC`,
       params
     );
 
-    return NextResponse.json({ data: res.rows });
+    const rows = res.rows.map((row) => ({
+      ...row,
+      gambar_url: row.gambar_url || resolvePublicImage(row.nama_produk),
+    }));
+
+    return NextResponse.json({ data: rows });
   } catch (err) {
     console.error("GET /api/produk error:", err);
     return NextResponse.json(
@@ -99,6 +107,13 @@ export async function POST(request) {
       body?.stok_minimum === undefined || body?.stok_minimum === ""
         ? 0
         : Number(body.stok_minimum);
+
+    const { url: gambar_url, error: imageError } = validateProductImageUrl(
+      body?.gambar_url
+    );
+    if (imageError) {
+      return NextResponse.json({ error: imageError }, { status: 400 });
+    }
 
     if (!isPositiveSafeInt(id_kategori)) {
       return NextResponse.json(
@@ -143,10 +158,18 @@ export async function POST(request) {
     }
 
     const res = await query(
-      `INSERT INTO produk (id_kategori, nama_produk, deskripsi, harga_jual, satuan, stok_minimum)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id_produk, id_kategori, nama_produk, deskripsi, harga_jual, satuan, stok_minimum, is_active`,
-      [id_kategori, nama_produk, deskripsi, harga_jual, satuan, stok_minimum]
+      `INSERT INTO produk (id_kategori, nama_produk, deskripsi, harga_jual, satuan, stok_minimum, gambar_url)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id_produk, id_kategori, nama_produk, deskripsi, harga_jual, satuan, stok_minimum, gambar_url, is_active`,
+      [
+        id_kategori,
+        nama_produk,
+        deskripsi,
+        harga_jual,
+        satuan,
+        stok_minimum,
+        gambar_url,
+      ]
     );
 
     return NextResponse.json(

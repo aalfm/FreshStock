@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { EXPIRY_WARNING_DAYS } from "@/lib/format";
+import { resolvePublicImage } from "@/lib/publicCatalogCore";
 
 export async function GET() {
   const { error } = await requireAuth(["admin"]);
@@ -12,44 +13,35 @@ export async function GET() {
   try {
     const [
       metricsRes,
+      outOfStockRes,
       lowStockRes,
       expiringRes,
       expiredRes,
       topProductsRes,
       recentTrxRes,
       salesTrendRes,
+      shiftAlertRes,
     ] = await Promise.all([
       query(
-        `SELECT
-           (SELECT COUNT(*)::int FROM produk WHERE is_active = true) AS total_produk,
-           (
-             SELECT COALESCE(SUM(bs.stok_tersisa), 0)::int
-             FROM batch_stok bs
-             JOIN produk p ON p.id_produk = bs.id_produk
-             WHERE p.is_active = true
-               AND bs.tanggal_kedaluwarsa >= CURRENT_DATE
-           ) AS stok_tersedia,
-           (
-             SELECT COUNT(*)::int FROM (
-               SELECT p.id_produk
-               FROM produk p
-               LEFT JOIN batch_stok bs ON bs.id_produk = p.id_produk
-               WHERE p.is_active = true
-               GROUP BY p.id_produk, p.stok_minimum
-               HAVING COALESCE(SUM(bs.stok_tersisa) FILTER (WHERE bs.tanggal_kedaluwarsa >= CURRENT_DATE), 0) > 0
-                  AND COALESCE(SUM(bs.stok_tersisa) FILTER (WHERE bs.tanggal_kedaluwarsa >= CURRENT_DATE), 0) <= p.stok_minimum
-             ) sub
-           ) AS stok_menipis,
-           (
-             SELECT COUNT(*)::int FROM (
-               SELECT p.id_produk
-               FROM produk p
-               LEFT JOIN batch_stok bs ON bs.id_produk = p.id_produk
-               WHERE p.is_active = true
-               GROUP BY p.id_produk
-               HAVING COALESCE(SUM(bs.stok_tersisa) FILTER (WHERE bs.tanggal_kedaluwarsa >= CURRENT_DATE), 0) <= 0
-             ) sub
-           ) AS stok_habis,
+        `WITH active_stock AS (
+           SELECT
+             p.id_produk,
+             p.stok_minimum,
+             COALESCE(
+               SUM(bs.stok_tersisa) FILTER (WHERE bs.tanggal_kedaluwarsa >= CURRENT_DATE),
+               0
+             )::int AS stok_tersedia
+           FROM produk p
+           LEFT JOIN batch_stok bs ON bs.id_produk = p.id_produk
+           WHERE p.is_active = true
+           GROUP BY p.id_produk, p.stok_minimum
+         )
+         SELECT
+           (SELECT COUNT(*)::int FROM active_stock) AS total_produk,
+           (SELECT COALESCE(SUM(stok_tersedia), 0)::int FROM active_stock) AS stok_tersedia,
+           (SELECT COUNT(*)::int FROM active_stock WHERE stok_tersedia <= 0) AS stok_habis,
+           (SELECT COUNT(*)::int FROM active_stock WHERE stok_tersedia > 0 AND stok_tersedia <= stok_minimum) AS stok_menipis,
+           (SELECT COUNT(*)::int FROM active_stock WHERE stok_tersedia > stok_minimum) AS stok_aman,
            (
              SELECT COALESCE(SUM(total_harga), 0)::numeric(14,2)
              FROM transaksi
@@ -61,19 +53,48 @@ export async function GET() {
         `SELECT
            p.id_produk,
            p.nama_produk,
+           k.nama_kategori,
            p.satuan,
            p.stok_minimum,
+           p.gambar_url,
+           COALESCE(
+             SUM(bs.stok_tersisa) FILTER (WHERE bs.tanggal_kedaluwarsa >= CURRENT_DATE),
+             0
+           )::int AS stok_tersedia,
+           COALESCE(
+             SUM(bs.stok_tersisa) FILTER (WHERE bs.tanggal_kedaluwarsa < CURRENT_DATE),
+             0
+           )::int AS stok_kedaluwarsa
+         FROM produk p
+         JOIN kategori k ON k.id_kategori = p.id_kategori
+         LEFT JOIN batch_stok bs ON bs.id_produk = p.id_produk
+         WHERE p.is_active = true
+         GROUP BY p.id_produk, p.nama_produk, k.nama_kategori, p.satuan, p.stok_minimum, p.gambar_url
+         HAVING COALESCE(SUM(bs.stok_tersisa) FILTER (WHERE bs.tanggal_kedaluwarsa >= CURRENT_DATE), 0) <= 0
+         ORDER BY p.nama_produk ASC
+         LIMIT 10`
+      ),
+      query(
+        `SELECT
+           p.id_produk,
+           p.nama_produk,
+           k.nama_kategori,
+           p.satuan,
+           p.stok_minimum,
+           p.gambar_url,
            COALESCE(
              SUM(bs.stok_tersisa) FILTER (WHERE bs.tanggal_kedaluwarsa >= CURRENT_DATE),
              0
            )::int AS stok_tersedia
          FROM produk p
+         JOIN kategori k ON k.id_kategori = p.id_kategori
          LEFT JOIN batch_stok bs ON bs.id_produk = p.id_produk
          WHERE p.is_active = true
-         GROUP BY p.id_produk, p.nama_produk, p.satuan, p.stok_minimum
-         HAVING COALESCE(SUM(bs.stok_tersisa) FILTER (WHERE bs.tanggal_kedaluwarsa >= CURRENT_DATE), 0) <= p.stok_minimum
+         GROUP BY p.id_produk, p.nama_produk, k.nama_kategori, p.satuan, p.stok_minimum, p.gambar_url
+         HAVING COALESCE(SUM(bs.stok_tersisa) FILTER (WHERE bs.tanggal_kedaluwarsa >= CURRENT_DATE), 0) > 0
+            AND COALESCE(SUM(bs.stok_tersisa) FILTER (WHERE bs.tanggal_kedaluwarsa >= CURRENT_DATE), 0) <= p.stok_minimum
          ORDER BY stok_tersedia ASC, p.nama_produk ASC
-         LIMIT 6`
+         LIMIT 8`
       ),
       query(
         `SELECT
@@ -125,12 +146,14 @@ export async function GET() {
         `SELECT
            t.id_transaksi,
            COALESCE(pel.nama_pelanggan, 'Pelanggan Umum') AS nama_pelanggan,
+           COALESCE(pgn.nama_lengkap, '-') AS nama_kasir,
            t.tanggal_transaksi,
            t.total_harga,
            t.metode_pembayaran,
            t.status
          FROM transaksi t
          LEFT JOIN pelanggan pel ON pel.id_pelanggan = t.id_pelanggan
+         LEFT JOIN pengguna pgn ON pgn.id_pengguna = t.id_pengguna
          ORDER BY t.tanggal_transaksi DESC
          LIMIT 5`
       ),
@@ -146,18 +169,35 @@ export async function GET() {
          GROUP BY d
          ORDER BY d ASC`
       ),
+      query(
+        `SELECT
+           COUNT(*) FILTER (WHERE status IN ('buka', 'menunggu_alasan'))::int AS shift_aktif,
+           COUNT(*) FILTER (WHERE status = 'tutup' AND reconciliation_status <> 'sesuai')::int AS shift_selisih
+         FROM shift_kasir`
+      ),
     ]);
+
+    const normalizeImg = (rows) =>
+      rows.map((r) => ({
+        ...r,
+        gambar_url: r.gambar_url || resolvePublicImage(r.nama_produk),
+      }));
 
     return NextResponse.json({
       data: {
         warning_days: EXPIRY_WARNING_DAYS,
         metrics: metricsRes.rows[0],
-        low_stock: lowStockRes.rows,
+        out_of_stock: normalizeImg(outOfStockRes.rows),
+        low_stock: normalizeImg(lowStockRes.rows),
         expiring_soon: expiringRes.rows,
         expired_batches: expiredRes.rows,
         top_products: topProductsRes.rows,
         recent_transactions: recentTrxRes.rows,
         sales_trend: salesTrendRes.rows,
+        shift_summary: shiftAlertRes.rows[0] || {
+          shift_aktif: 0,
+          shift_selisih: 0,
+        },
       },
     });
   } catch (err) {

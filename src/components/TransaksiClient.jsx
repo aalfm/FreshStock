@@ -1,11 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Eye, Search, Ban, Printer, RotateCcw } from "lucide-react";
+import { Eye, Search, Ban, Printer, RotateCcw, ShieldCheck } from "lucide-react";
 import AppShell from "./AppShell";
 import FreshStockLogo from "./FreshStockLogo";
 import StatusBadge from "./StatusBadge";
-import ConfirmDialog from "./ConfirmDialog";
 import Modal from "./Modal";
 import Pagination from "./Pagination";
 import CustomSelect from "./CustomSelect";
@@ -38,7 +37,12 @@ export default function TransaksiClient({ user }) {
   const [detailLoading, setDetailLoading] = useState(false);
   const detailAbortRef = useRef(null);
 
+  // Authorized Void / Refund / Pembatalan modal
   const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancelAction, setCancelAction] = useState("pembatalan");
+  const [cancelReason, setCancelReason] = useState("");
+  const [adminUsername, setAdminUsername] = useState("");
+  const [adminPassword, setAdminPassword] = useState("");
   const [cancelling, setCancelling] = useState(false);
 
   const loadData = useCallback(async () => {
@@ -123,16 +127,45 @@ export default function TransaksiClient({ user }) {
     }
   }
 
-  async function handleCancelTransaction() {
+  function openCancelModal(trx) {
+    setCancelTarget(trx);
+    setCancelAction(user.peran === "kasir" ? "void" : "pembatalan");
+    setCancelReason("");
+    setAdminUsername("");
+    setAdminPassword("");
+  }
+
+  async function handleCancelTransaction(e) {
+    e.preventDefault();
     if (!cancelTarget) return;
+
+    if (cancelReason.trim().length < 3) {
+      showToast("Alasan pembatalan / void / refund wajib diisi minimal 3 karakter.", "warning");
+      return;
+    }
+
+    if (user.peran === "kasir" && (!adminUsername.trim() || !adminPassword)) {
+      showToast("Masukkan username dan password Pemilik/Admin untuk otorisasi.", "warning");
+      return;
+    }
+
     setCancelling(true);
     try {
+      const payload = {
+        action: cancelAction,
+        alasan: cancelReason.trim(),
+      };
+      if (user.peran === "kasir") {
+        payload.admin_username = adminUsername.trim();
+        payload.admin_password = adminPassword;
+      }
+
       const res = await fetch(`/api/transaksi/${cancelTarget.id_transaksi}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "cancel" }),
+        body: JSON.stringify(payload),
       });
-      const json = await res.json();
+      const json = await parseResponseJson(res);
       if (!res.ok) {
         showToast(json.error || "Gagal membatalkan transaksi.", "error");
         return;
@@ -162,7 +195,7 @@ export default function TransaksiClient({ user }) {
     <AppShell
       user={user}
       title="Riwayat Transaksi"
-      description="Daftar transaksi penjualan beserta detail harga saat transaksi dan batch FEFO."
+      description="Daftar transaksi penjualan beserta detail harga, shift kasir, dan batch FEFO."
     >
       <div className="no-print">
         {/* Filter */}
@@ -257,6 +290,7 @@ export default function TransaksiClient({ user }) {
                     <tr>
                       <th>No. Transaksi</th>
                       <th>Tanggal</th>
+                      <th>Kasir / Shift</th>
                       <th>Pelanggan</th>
                       <th>Metode</th>
                       <th>Total</th>
@@ -273,7 +307,17 @@ export default function TransaksiClient({ user }) {
                         <td className="fs-tabular text-[#718078] whitespace-nowrap">
                           {formatTanggalWaktu(t.tanggal_transaksi)}
                         </td>
-                        <td className="font-medium text-[#172B24] max-w-[220px] truncate">
+                        <td className="text-[#718078] whitespace-nowrap">
+                          <span className="font-medium text-[#172B24]">
+                            {t.nama_kasir || "-"}
+                          </span>
+                          {t.id_shift && (
+                            <span className="fs-tabular ml-1.5 text-xs text-[#718078]">
+                              (Shift #{t.id_shift})
+                            </span>
+                          )}
+                        </td>
+                        <td className="font-medium text-[#172B24] max-w-[200px] truncate">
                           {t.nama_pelanggan}
                         </td>
                         <td className="text-[#718078] whitespace-nowrap">
@@ -283,7 +327,13 @@ export default function TransaksiClient({ user }) {
                           {formatRupiah(t.total_harga)}
                         </td>
                         <td className="whitespace-nowrap">
-                          <StatusBadge variant={t.status} />
+                          <StatusBadge
+                            variant={
+                              t.status === "dibatalkan" && t.jenis_pembatalan
+                                ? t.jenis_pembatalan
+                                : t.status
+                            }
+                          />
                         </td>
                         <td className="whitespace-nowrap">
                           <button
@@ -326,7 +376,13 @@ export default function TransaksiClient({ user }) {
                 size="sm"
                 subtitle="Salinan Struk Transaksi"
               />
-              <StatusBadge variant={detail.status} />
+              <StatusBadge
+                variant={
+                  detail.status === "dibatalkan" && detail.jenis_pembatalan
+                    ? detail.jenis_pembatalan
+                    : detail.status
+                }
+              />
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-[8px] border border-[#E0EAE3] bg-[#F7FAF6] p-4 text-sm">
@@ -335,6 +391,11 @@ export default function TransaksiClient({ user }) {
                 <p className="fs-tabular font-semibold text-[#172B24]">
                   {formatNoTransaksi(detail.id_transaksi)}
                 </p>
+                {detail.id_shift && (
+                  <p className="fs-tabular text-[11px] text-[#718078]">
+                    Shift #{detail.id_shift}
+                  </p>
+                )}
               </div>
               <div>
                 <p className="text-xs text-[#718078]">Tanggal</p>
@@ -355,6 +416,25 @@ export default function TransaksiClient({ user }) {
                 </p>
               </div>
             </div>
+
+            {detail.status === "dibatalkan" && (
+              <div className="rounded-[8px] border border-[#F6C1BF] bg-[#FDECEC]/65 px-4 py-3 text-xs text-[#B9322D]">
+                <p className="font-semibold">
+                  Status: {detail.jenis_pembatalan || "pembatalan"}
+                  {detail.dibatalkan_oleh_nama
+                    ? ` · Diotorisasi oleh ${detail.dibatalkan_oleh_nama}`
+                    : ""}
+                  {detail.dibatalkan_pada
+                    ? ` (${formatTanggalWaktu(detail.dibatalkan_pada)})`
+                    : ""}
+                </p>
+                {detail.alasan_pembatalan && (
+                  <p className="mt-1 text-[#172B24]">
+                    Alasan: {detail.alasan_pembatalan}
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="overflow-x-auto rounded-[8px] border border-[#E0EAE3]">
               <table className="fs-table-compact">
@@ -410,7 +490,7 @@ export default function TransaksiClient({ user }) {
                   )}
               </div>
 
-              <div className="no-print flex items-center gap-2">
+              <div className="no-print flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => window.print()}
@@ -419,14 +499,16 @@ export default function TransaksiClient({ user }) {
                   <Printer className="h-4 w-4 text-[#087F5B]" strokeWidth={1.75} />
                   Cetak Struk
                 </button>
-                {user.peran === "admin" && detail.status === "berhasil" && (
+                {detail.status === "berhasil" && (
                   <button
                     type="button"
-                    onClick={() => setCancelTarget(detail)}
+                    onClick={() => openCancelModal(detail)}
                     className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#F6C1BF] bg-white px-3.5 py-2 text-xs font-semibold text-[#B9322D] hover:bg-[#FDECEC] transition-colors"
                   >
                     <Ban className="h-4 w-4" strokeWidth={1.75} />
-                    Batalkan Transaksi
+                    {user.peran === "kasir"
+                      ? "Void / Refund (Otorisasi Admin)"
+                      : "Void / Refund / Batalkan"}
                   </button>
                 )}
               </div>
@@ -435,17 +517,111 @@ export default function TransaksiClient({ user }) {
         ) : null}
       </Modal>
 
-      <ConfirmDialog
+      {/* Modal Pembatalan / Void / Refund Berotorisasi */}
+      <Modal
         open={Boolean(cancelTarget)}
-        title="Batalkan Transaksi"
-        message={`Apakah Anda yakin ingin membatalkan transaksi ${
-          cancelTarget ? formatNoTransaksi(cancelTarget.id_transaksi) : ""
-        }? Stok akan dikembalikan ke batch asal dan transaksi tidak dihitung pada laporan pendapatan.`}
-        confirmLabel="Ya, Batalkan Transaksi"
-        loading={cancelling}
-        onConfirm={handleCancelTransaction}
-        onCancel={() => setCancelTarget(null)}
-      />
+        title={`Otorisasi ${
+          cancelAction === "refund"
+            ? "Refund"
+            : cancelAction === "void"
+            ? "Void"
+            : "Pembatalan"
+        } ${cancelTarget ? formatNoTransaksi(cancelTarget.id_transaksi) : ""}`}
+        onClose={() => setCancelTarget(null)}
+        maxWidthClass="max-w-md"
+        preventClose={cancelling}
+      >
+        <form onSubmit={handleCancelTransaction} className="space-y-4">
+          <div className="rounded-[8px] border border-[#F3D7A0] bg-[#FEF5E4]/70 px-3.5 py-2.5 text-xs text-[#9A5B0C]">
+            Stok produk akan dikembalikan ke batch asal secara atomik dan aktivitas
+            tercatat permanen pada log audit. Transaksi tidak pernah dihapus.
+          </div>
+
+          <div>
+            <label className="block text-[13px] font-semibold text-[#172B24]">
+              Jenis Tindakan <span className="text-[#D84B45]">*</span>
+            </label>
+            <CustomSelect
+              value={cancelAction}
+              onChange={setCancelAction}
+              ariaLabel="Jenis pembatalan"
+              className="mt-1.5 w-full"
+              options={[
+                { value: "pembatalan", label: "Pembatalan Transaksi" },
+                { value: "void", label: "Void Kesalahan Input Kasir" },
+                { value: "refund", label: "Refund Pengembalian Pelanggan" },
+              ]}
+            />
+          </div>
+
+          <div>
+            <label className="block text-[13px] font-semibold text-[#172B24]">
+              Alasan / Keterangan Audit <span className="text-[#D84B45]">*</span>
+            </label>
+            <textarea
+              rows={2}
+              required
+              minLength={3}
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              placeholder="Jelaskan alasan void / refund (min. 3 karakter)..."
+              className="fs-input mt-1.5 w-full px-3.5 py-2 text-sm"
+            />
+          </div>
+
+          {user.peran === "kasir" && (
+            <div className="space-y-3 rounded-[8px] border border-[#E0EAE3] bg-[#F7FAF6] p-3.5">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#064E3B]">
+                <ShieldCheck className="h-4 w-4 text-[#087F5B]" strokeWidth={1.75} />
+                Otorisasi Pemilik / Admin Wajib
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#172B24]">
+                  Username Admin
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={adminUsername}
+                  onChange={(e) => setAdminUsername(e.target.value)}
+                  placeholder="Contoh: admin"
+                  className="fs-input fs-input-compact mt-1 w-full px-3"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#172B24]">
+                  Password Admin
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={adminPassword}
+                  onChange={(e) => setAdminPassword(e.target.value)}
+                  placeholder="Masukkan password admin"
+                  className="fs-input fs-input-compact mt-1 w-full px-3"
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setCancelTarget(null)}
+              className="fs-btn-secondary px-4 py-2 text-sm"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={cancelling}
+              className="rounded-[8px] bg-[#D84B45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#B9322D] transition-colors disabled:opacity-55"
+            >
+              {cancelling ? "Memproses..." : "Konfirmasi & Catat Audit"}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </AppShell>
   );
 }

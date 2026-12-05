@@ -75,6 +75,7 @@ export async function getPublicFeaturedProducts(limit = 4) {
          p.harga_jual,
          p.satuan,
          p.stok_minimum,
+         p.gambar_url,
          COALESCE(
            SUM(bs.stok_tersisa) FILTER (
              WHERE bs.tanggal_kedaluwarsa >= CURRENT_DATE AND bs.stok_tersisa > 0
@@ -87,7 +88,7 @@ export async function getPublicFeaturedProducts(limit = 4) {
        WHERE p.is_active = true
        GROUP BY
          p.id_produk, p.id_kategori, k.nama_kategori,
-         p.nama_produk, p.deskripsi, p.harga_jual, p.satuan, p.stok_minimum
+         p.nama_produk, p.deskripsi, p.harga_jual, p.satuan, p.stok_minimum, p.gambar_url
      )
      SELECT *
      FROM product_stock
@@ -166,6 +167,7 @@ export async function getPublicCatalog(rawFilters = {}) {
          p.harga_jual,
          p.satuan,
          p.stok_minimum,
+         p.gambar_url,
          COALESCE(
            SUM(bs.stok_tersisa) FILTER (
              WHERE bs.tanggal_kedaluwarsa >= CURRENT_DATE AND bs.stok_tersisa > 0
@@ -178,7 +180,7 @@ export async function getPublicCatalog(rawFilters = {}) {
        WHERE p.is_active = true
        GROUP BY
          p.id_produk, p.id_kategori, k.nama_kategori,
-         p.nama_produk, p.deskripsi, p.harga_jual, p.satuan, p.stok_minimum
+         p.nama_produk, p.deskripsi, p.harga_jual, p.satuan, p.stok_minimum, p.gambar_url
      )
      SELECT *
      FROM product_stock
@@ -206,6 +208,7 @@ export async function getPublicProductDetail(id) {
        p.harga_jual,
        p.satuan,
        p.stok_minimum,
+       p.gambar_url,
        COALESCE(
          SUM(bs.stok_tersisa) FILTER (
            WHERE bs.tanggal_kedaluwarsa >= CURRENT_DATE AND bs.stok_tersisa > 0
@@ -218,7 +221,7 @@ export async function getPublicProductDetail(id) {
      WHERE p.id_produk = $1 AND p.is_active = true
      GROUP BY
        p.id_produk, p.id_kategori, k.nama_kategori,
-       p.nama_produk, p.deskripsi, p.harga_jual, p.satuan, p.stok_minimum`,
+       p.nama_produk, p.deskripsi, p.harga_jual, p.satuan, p.stok_minimum, p.gambar_url`,
     [idProduk]
   );
 
@@ -239,6 +242,7 @@ export async function getPublicProductDetail(id) {
        p.harga_jual,
        p.satuan,
        p.stok_minimum,
+       p.gambar_url,
        COALESCE(
          SUM(bs.stok_tersisa) FILTER (
            WHERE bs.tanggal_kedaluwarsa >= CURRENT_DATE AND bs.stok_tersisa > 0
@@ -251,7 +255,7 @@ export async function getPublicProductDetail(id) {
      WHERE p.is_active = true AND p.id_produk <> $1
      GROUP BY
        p.id_produk, p.id_kategori, k.nama_kategori,
-       p.nama_produk, p.deskripsi, p.harga_jual, p.satuan, p.stok_minimum
+       p.nama_produk, p.deskripsi, p.harga_jual, p.satuan, p.stok_minimum, p.gambar_url
      ORDER BY
        CASE WHEN p.id_kategori = $2 THEN 0 ELSE 1 END ASC,
        CASE WHEN COALESCE(SUM(bs.stok_tersisa) FILTER (WHERE bs.tanggal_kedaluwarsa >= CURRENT_DATE AND bs.stok_tersisa > 0), 0) > 0 THEN 0 ELSE 1 END ASC,

@@ -15,6 +15,8 @@ import StatusBadge from "./StatusBadge";
 import ConfirmDialog from "./ConfirmDialog";
 import Modal from "./Modal";
 import CustomSelect from "./CustomSelect";
+import FileUploadField from "./FileUploadField";
+import ProductImage from "./ProductImage";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
 import { useToast } from "./ToastProvider";
 import { formatRupiah, formatTanggal, getBatchExpiryStatus } from "@/lib/format";
@@ -43,6 +45,11 @@ export default function ProdukClient({ user }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState("");
+  const objectUrlRef = useRef("");
+  const [existingImageUrl, setExistingImageUrl] = useState("");
+  const [removeImage, setRemoveImage] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [detailData, setDetailData] = useState(null);
@@ -51,6 +58,29 @@ export default function ProdukClient({ user }) {
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = "";
+      }
+    };
+  }, []);
+
+  function updatePhotoPreview(file) {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = "";
+    }
+    if (file) {
+      const nextUrl = URL.createObjectURL(file);
+      objectUrlRef.current = nextUrl;
+      setPhotoPreviewUrl(nextUrl);
+    } else {
+      setPhotoPreviewUrl("");
+    }
+  }
 
   const loadCategories = useCallback(async () => {
     try {
@@ -114,6 +144,10 @@ export default function ProdukClient({ user }) {
         ? String(categories[0].id_kategori)
         : "",
     });
+    setPhotoFile(null);
+    updatePhotoPreview(null);
+    setExistingImageUrl("");
+    setRemoveImage(false);
     setModalOpen(true);
   }
 
@@ -127,7 +161,19 @@ export default function ProdukClient({ user }) {
       satuan: item.satuan,
       stok_minimum: String(item.stok_minimum),
     });
+    setPhotoFile(null);
+    updatePhotoPreview(null);
+    setExistingImageUrl(item.gambar_url || "");
+    setRemoveImage(false);
     setModalOpen(true);
+  }
+
+  function handleSelectPhoto(file) {
+    setPhotoFile(file);
+    updatePhotoPreview(file);
+    if (file) {
+      setRemoveImage(false);
+    }
   }
 
   function closeDetail() {
@@ -187,30 +233,75 @@ export default function ProdukClient({ user }) {
     }
 
     setSaving(true);
+    let uploadedUrl = null;
+
     try {
+      // 1. Jika ada berkas baru dipilih, unggah terlebih dahulu dengan validasi server
+      if (photoFile) {
+        const fd = new FormData();
+        fd.append("file", photoFile);
+        const uploadRes = await fetch("/api/upload/produk", {
+          method: "POST",
+          body: fd,
+        });
+        const uploadJson = await parseResponseJson(uploadRes);
+        if (!uploadRes.ok) {
+          showToast(uploadJson.error || "Gagal mengunggah foto produk.", "error");
+          return;
+        }
+        uploadedUrl = uploadJson.data?.url || null;
+      }
+
+      const payload = {
+        id_kategori: Number(form.id_kategori),
+        nama_produk: form.nama_produk.trim(),
+        deskripsi: form.deskripsi.trim(),
+        harga_jual: Number(form.harga_jual),
+        satuan: form.satuan.trim(),
+        stok_minimum: Number(form.stok_minimum || 0),
+      };
+
+      if (uploadedUrl) {
+        payload.gambar_url = uploadedUrl;
+      } else if (removeImage) {
+        payload.remove_image = true;
+        payload.gambar_url = null;
+      }
+
       const url = editing ? `/api/produk/${editing.id_produk}` : "/api/produk";
       const method = editing ? "PATCH" : "POST";
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id_kategori: Number(form.id_kategori),
-          nama_produk: form.nama_produk.trim(),
-          deskripsi: form.deskripsi.trim(),
-          harga_jual: Number(form.harga_jual),
-          satuan: form.satuan.trim(),
-          stok_minimum: Number(form.stok_minimum || 0),
-        }),
+        body: JSON.stringify(payload),
       });
-      const json = await res.json();
+      const json = await parseResponseJson(res);
       if (!res.ok) {
+        // Bersihkan file temp upload bila simpan produk ke DB gagal
+        if (uploadedUrl) {
+          fetch("/api/upload/produk", {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: uploadedUrl }),
+          }).catch(() => {});
+        }
         showToast(json.error || "Gagal menyimpan produk.", "error");
         return;
       }
+
       showToast(json.message, "success");
       setModalOpen(false);
+      setPhotoFile(null);
+      updatePhotoPreview(null);
       loadProducts();
     } catch {
+      if (uploadedUrl) {
+        fetch("/api/upload/produk", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: uploadedUrl }),
+        }).catch(() => {});
+      }
       showToast("Terjadi kesalahan saat menyimpan produk.", "error");
     } finally {
       setSaving(false);
@@ -258,11 +349,15 @@ export default function ProdukClient({ user }) {
     }
   }
 
+  const activePreviewUrl = removeImage
+    ? ""
+    : photoPreviewUrl || existingImageUrl || "";
+
   return (
     <AppShell
       user={user}
       title="Produk"
-      description="Lengkapi informasi produk untuk mulai mencatat persediaan."
+      description="Lengkapi informasi dan foto produk untuk mulai mencatat persediaan."
       actions={
         <button
           type="button"
@@ -348,7 +443,7 @@ export default function ProdukClient({ user }) {
             <table className="fs-table">
               <thead>
                 <tr>
-                  <th>Nama Produk</th>
+                  <th>Produk</th>
                   <th>Kategori</th>
                   <th>Harga Jual</th>
                   <th>Satuan</th>
@@ -367,15 +462,26 @@ export default function ProdukClient({ user }) {
                       key={item.id_produk}
                       className={!item.is_active ? "opacity-60" : ""}
                     >
-                      <td className="min-w-[160px] max-w-[230px]">
-                        <p className="truncate font-semibold text-[#172B24]">
-                          {item.nama_produk}
-                        </p>
-                        {item.deskripsi && (
-                          <p className="truncate text-xs text-[#718078]">
-                            {item.deskripsi}
-                          </p>
-                        )}
+                      <td className="min-w-[200px] max-w-[270px]">
+                        <div className="flex items-center gap-3">
+                          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-[8px] border border-[#E0EAE3]">
+                            <ProductImage
+                              src={item.gambar_url}
+                              alt={item.nama_produk}
+                              aspectClass="aspect-square"
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-[#172B24]">
+                              {item.nama_produk}
+                            </p>
+                            {item.deskripsi && (
+                              <p className="truncate text-xs text-[#718078]">
+                                {item.deskripsi}
+                              </p>
+                            )}
+                          </div>
+                        </div>
                       </td>
                       <td className="text-[#718078] whitespace-nowrap">
                         {item.nama_kategori}
@@ -469,6 +575,50 @@ export default function ProdukClient({ user }) {
         preventClose={saving}
       >
         <form onSubmit={handleSave} className="space-y-4">
+          {/* Foto Produk & Preview */}
+          <div className="space-y-2">
+            <div className="flex items-start gap-3.5">
+              <div className="h-20 w-24 shrink-0 overflow-hidden rounded-[8px] border border-[#DCE8DF] bg-[#EEF5F0]">
+                <ProductImage
+                  src={activePreviewUrl}
+                  alt={form.nama_produk || "Preview foto produk"}
+                  aspectClass="aspect-[6/5] h-full"
+                />
+              </div>
+              <div className="flex-1 min-w-0">
+                <FileUploadField
+                  key={modalOpen ? editing?.id_produk ?? "create" : "closed"}
+                  label="Foto Produk (Opsional)"
+                  accept=".jpg,.jpeg,.png,.webp"
+                  acceptedFormatsText="JPG, JPEG, PNG, atau WEBP (maks. 2 MB)"
+                  value={photoFile}
+                  onChange={handleSelectPhoto}
+                  disabled={saving}
+                />
+                {activePreviewUrl && !photoFile && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => setRemoveImage(true)}
+                    className="mt-1.5 text-xs font-semibold text-[#B9322D] hover:underline"
+                  >
+                    Hapus foto produk saat ini
+                  </button>
+                )}
+                {removeImage && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => setRemoveImage(false)}
+                    className="mt-1.5 text-xs font-semibold text-[#087F5B] hover:underline"
+                  >
+                    Batalkan hapus foto
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
           <div>
             <label className="block text-[13px] font-semibold text-[#172B24]">
               Nama Produk <span className="text-[#D84B45]">*</span>
@@ -603,30 +753,41 @@ export default function ProdukClient({ user }) {
           <LoadingState rows={3} />
         ) : detailData ? (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-[8px] border border-[#E0EAE3] bg-[#F7FAF6] p-4 text-sm">
-              <div>
-                <p className="text-xs text-[#718078]">Nama Produk</p>
-                <p className="font-semibold text-[#172B24]">
-                  {detailData.nama_produk}
-                </p>
+            <div className="flex flex-col sm:flex-row gap-4 rounded-[8px] border border-[#E0EAE3] bg-[#F7FAF6] p-4">
+              <div className="h-28 w-full sm:w-36 shrink-0 overflow-hidden rounded-[8px] border border-[#DCE8DF] bg-[#EEF5F0]">
+                <ProductImage
+                  src={detailData.gambar_url}
+                  alt={detailData.nama_produk || "Foto produk"}
+                  category={detailData.nama_kategori}
+                  unit={detailData.satuan}
+                  aspectClass="aspect-[4/3] h-full"
+                />
               </div>
-              <div>
-                <p className="text-xs text-[#718078]">Kategori</p>
-                <p className="font-semibold text-[#172B24]">
-                  {detailData.nama_kategori}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-[#718078]">Harga Jual</p>
-                <p className="fs-tabular font-semibold text-[#172B24]">
-                  {formatRupiah(detailData.harga_jual)}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-[#718078]">Stok Layak Jual</p>
-                <p className="fs-tabular font-semibold text-[#087F5B]">
-                  {detailData.stok_tersedia} {detailData.satuan}
-                </p>
+              <div className="grid flex-1 grid-cols-2 gap-3 text-sm">
+                <div>
+                  <p className="text-xs text-[#718078]">Nama Produk</p>
+                  <p className="font-semibold text-[#172B24]">
+                    {detailData.nama_produk}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-[#718078]">Kategori</p>
+                  <p className="font-semibold text-[#172B24]">
+                    {detailData.nama_kategori}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-[#718078]">Harga Jual</p>
+                  <p className="fs-tabular font-semibold text-[#172B24]">
+                    {formatRupiah(detailData.harga_jual)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-[#718078]">Stok Layak Jual</p>
+                  <p className="fs-tabular font-semibold text-[#087F5B]">
+                    {detailData.stok_tersedia} {detailData.satuan}
+                  </p>
+                </div>
               </div>
             </div>
 

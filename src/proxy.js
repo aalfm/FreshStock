@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { COOKIE_NAME, verifySessionToken } from "@/lib/authCrypto";
 
-const KASIR_ALLOWED_PREFIXES = ["/pos", "/transaksi", "/riwayat-transaksi"];
+const KASIR_ALLOWED_PREFIXES = ["/pos", "/transaksi", "/riwayat-transaksi", "/shift"];
 const PUBLIC_EXACT_ROUTES = new Set(["/", "/tentang-kami"]);
 const PUBLIC_PREFIX_ROUTES = ["/katalog", "/produk/"];
-const PUBLIC_API_PREFIXES = ["/api/auth", "/api/public"];
+const PUBLIC_API_PREFIXES = ["/api/auth", "/api/public", "/api/uploads/products"];
 
 function getDefaultHome(peran) {
   return peran === "kasir" ? "/pos" : "/dashboard";

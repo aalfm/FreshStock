@@ -7,7 +7,8 @@ BEGIN;
 
 INSERT INTO pengguna (username, nama_lengkap, password_hash, peran) VALUES
 ('admin', 'Budi Santoso (Pemilik)', 'd1a732776bc04d70ff321b1f49f92ae1:68e8339152325a5923058f60871167ffa8691f967131c5c2e10b63ef973da2337b0c913120c953799ae4a89f8184302bf766e643598eee18e39001808ecdeb5f', 'admin'),
-('kasir', 'Siti Rahma (Kasir)', '6aa9161757d38f352784eb65c707f2c2:94a712423a00032f501c6d3680493edd3200e9fcf274409a3282a11aeea109ee22b319541f45f73429d70d91b459a27c28c50db61dc5f83782b51ea5f5ad0408', 'kasir');
+('kasir', 'Siti Rahma (Kasir)', '6aa9161757d38f352784eb65c707f2c2:94a712423a00032f501c6d3680493edd3200e9fcf274409a3282a11aeea109ee22b319541f45f73429d70d91b459a27c28c50db61dc5f83782b51ea5f5ad0408', 'kasir'),
+('kasir2', 'Rizky Pratama (Kasir 2)', '6aa9161757d38f352784eb65c707f2c2:94a712423a00032f501c6d3680493edd3200e9fcf274409a3282a11aeea109ee22b319541f45f73429d70d91b459a27c28c50db61dc5f83782b51ea5f5ad0408', 'kasir');
 
 INSERT INTO kategori (nama_kategori, deskripsi) VALUES
 ('Minuman Segar', 'Jus buah, teh seduh, kopi susu, dan minuman kemasan dingin'),
@@ -15,15 +16,15 @@ INSERT INTO kategori (nama_kategori, deskripsi) VALUES
 ('Susu & Olahan', 'Susu segar pasteurisasi, yogurt, dan keju kemasan'),
 ('Makanan Ringan', 'Keripik, biskuit, kacang panggang, dan camilan UMKM');
 
-INSERT INTO produk (id_kategori, nama_produk, deskripsi, harga_jual, satuan, stok_minimum) VALUES
-(1, 'Jus Jeruk Peras 250ml', 'Jus jeruk segar tanpa pengawet', 12000.00, 'botol', 15),
-(1, 'Kopi Susu Gula Aren 250ml', 'Espresso house blend dengan susu segar dan gula aren', 18000.00, 'botol', 10),
-(2, 'Roti Tawar Gandum', 'Roti tawar gandum lembut isi 10 lembar', 22000.00, 'bungkus', 8),
-(2, 'Croissant Butter', 'Pastry renyah dengan mentega asli', 16000.00, 'pcs', 10),
-(3, 'Susu Segar Pasteurisasi 1L', 'Susu sapi murni pasteurisasi siap minum', 28000.00, 'kotak', 12),
-(3, 'Yogurt Stroberi 200ml', 'Yogurt probiotik rasa stroberi', 14000.00, 'cup', 10),
-(4, 'Keripik Pisang Cokelat 150g', 'Keripik pisang renyah lapis cokelat lumer', 15000.00, 'bungkus', 10),
-(4, 'Kacang Mete Panggang 100g', 'Kacang mete panggang gurih kemasan pouch', 25000.00, 'pouch', 5);
+INSERT INTO produk (id_kategori, nama_produk, deskripsi, harga_jual, satuan, stok_minimum, gambar_url) VALUES
+(1, 'Jus Jeruk Peras 250ml', 'Jus jeruk segar tanpa pengawet', 12000.00, 'botol', 15, '/products/jus-jeruk.jpg'),
+(1, 'Kopi Susu Gula Aren 250ml', 'Espresso house blend dengan susu segar dan gula aren', 18000.00, 'botol', 10, '/products/kopi-susu.jpg'),
+(2, 'Roti Tawar Gandum', 'Roti tawar gandum lembut isi 10 lembar', 22000.00, 'bungkus', 8, '/products/roti-tawar.jpg'),
+(2, 'Croissant Butter', 'Pastry renyah dengan mentega asli', 16000.00, 'pcs', 10, '/products/croissant-butter.jpg'),
+(3, 'Susu Segar Pasteurisasi 1L', 'Susu sapi murni pasteurisasi siap minum', 28000.00, 'kotak', 12, '/products/susu-segar.jpg'),
+(3, 'Yogurt Stroberi 200ml', 'Yogurt probiotik rasa stroberi', 14000.00, 'cup', 10, '/products/yogurt-stroberi.jpg'),
+(4, 'Keripik Pisang Cokelat 150g', 'Keripik pisang renyah lapis cokelat lumer', 15000.00, 'bungkus', 10, '/products/keripik-pisang.jpg'),
+(4, 'Kacang Mete Panggang 100g', 'Kacang mete panggang gurih kemasan pouch', 25000.00, 'pouch', 5, '/products/kacang-mete.jpg');
 
 INSERT INTO pelanggan (nama_pelanggan, no_hp, alamat) VALUES
 ('Warung Bu Tini', '081234567801', 'Jl. Melati No. 14, Bandung'),

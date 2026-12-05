@@ -67,6 +67,46 @@ const BADGE_MAP = {
     label: "Penyesuaian",
     className: "bg-[#F1F6F2] text-[#172B24] border-[#D7E3DC]",
   },
+  buka: {
+    label: "Shift Aktif",
+    className: "bg-[#DDF5E8] text-[#087F5B] border-[#B2E6CE]",
+  },
+  menunggu_alasan: {
+    label: "Butuh Alasan Selisih",
+    className: "bg-[#FEF5E4] text-[#9A5B0C] border-[#F3D7A0]",
+  },
+  tutup: {
+    label: "Shift Ditutup",
+    className: "bg-[#F1F6F2] text-[#172B24] border-[#D7E3DC]",
+  },
+  sesuai: {
+    label: "Sesuai",
+    className: "bg-[#DDF5E8] text-[#087F5B] border-[#B2E6CE]",
+  },
+  kurang: {
+    label: "Selisih Kurang",
+    className: "bg-[#FDECEC] text-[#B9322D] border-[#F6C1BF]",
+  },
+  lebih: {
+    label: "Selisih Lebih",
+    className: "bg-[#FEF5E4] text-[#9A5B0C] border-[#F3D7A0]",
+  },
+  void: {
+    label: "Void",
+    className: "bg-[#FEF5E4] text-[#9A5B0C] border-[#F3D7A0]",
+  },
+  refund: {
+    label: "Refund",
+    className: "bg-[#FDECEC] text-[#B9322D] border-[#F6C1BF]",
+  },
+  kas_masuk: {
+    label: "Kas Masuk",
+    className: "bg-[#DDF5E8] text-[#087F5B] border-[#B2E6CE]",
+  },
+  kas_keluar: {
+    label: "Kas Keluar",
+    className: "bg-[#FEF5E4] text-[#9A5B0C] border-[#F3D7A0]",
+  },
 };
 
 export default function StatusBadge({ variant, labelOverride }) {

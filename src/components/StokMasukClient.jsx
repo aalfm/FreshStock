@@ -44,7 +44,20 @@ export default function StokMasukClient({ user }) {
       const prodList = prodJson.data || [];
       setProducts(prodList);
       if (prodList.length > 0) {
-        setIdProduk((prev) => prev || String(prodList[0].id_produk));
+        const queryProd =
+          typeof window !== "undefined"
+            ? new URLSearchParams(window.location.search).get("id_produk")
+            : null;
+        const matchedQuery =
+          queryProd &&
+          prodList.find((p) => String(p.id_produk) === String(queryProd));
+        setIdProduk(
+          (prev) =>
+            prev ||
+            (matchedQuery
+              ? String(matchedQuery.id_produk)
+              : String(prodList[0].id_produk))
+        );
       }
       setRecentBatches(batchJson.data || []);
     } catch (err) {

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { mapPgError, parseJsonBody, parsePagination, query } from "@/lib/db";
+import { isPositiveSafeInt, mapPgError, parseJsonBody, parsePagination, query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { BusinessError, createSaleTransaction } from "@/lib/fefo";
 import { isValidIsoDate } from "@/lib/format";
@@ -14,6 +14,8 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const search = String(searchParams.get("search") || "").trim();
     const status = searchParams.get("status");
+    const metode = searchParams.get("metode");
+    const idShift = searchParams.get("id_shift");
     const dateFrom = searchParams.get("date_from");
     const dateTo = searchParams.get("date_to");
     const { page, limit, offset } = parsePagination(searchParams, 20, 100);
@@ -25,6 +27,17 @@ export async function GET(request) {
     if (session.peran === "kasir") {
       params.push(session.id_pengguna);
       conditions.push(`t.id_pengguna = $${params.length}`);
+    }
+
+    if (idShift) {
+      if (!isPositiveSafeInt(idShift)) {
+        return NextResponse.json(
+          { error: "Filter shift tidak valid." },
+          { status: 400 }
+        );
+      }
+      params.push(Number(idShift));
+      conditions.push(`t.id_shift = $${params.length}`);
     }
 
     if (search) {
@@ -58,6 +71,10 @@ export async function GET(request) {
     if (status && (status === "berhasil" || status === "dibatalkan")) {
       params.push(status);
       conditions.push(`t.status = $${params.length}`);
+    }
+    if (metode && ["Tunai", "QRIS", "Transfer", "Kartu"].includes(metode)) {
+      params.push(metode);
+      conditions.push(`t.metode_pembayaran = $${params.length}`);
     }
     if (dateFrom) {
       if (!isValidIsoDate(dateFrom)) {
@@ -105,6 +122,7 @@ export async function GET(request) {
          t.id_pelanggan,
          COALESCE(pel.nama_pelanggan, 'Pelanggan Umum') AS nama_pelanggan,
          t.id_pengguna,
+         t.id_shift,
          COALESCE(pgn.nama_lengkap, '-') AS nama_kasir,
          t.tanggal_transaksi,
          t.total_harga,
@@ -112,18 +130,24 @@ export async function GET(request) {
          t.uang_dibayar,
          t.kembalian,
          t.status,
+         t.jenis_pembatalan,
+         t.alasan_pembatalan,
+         t.dibatalkan_pada,
+         COALESCE(pcan.nama_lengkap, '') AS dibatalkan_oleh_nama,
          COUNT(dt.id_detail)::int AS jumlah_baris,
          COALESCE(SUM(dt.jumlah), 0)::int AS total_unit
        FROM transaksi t
        LEFT JOIN pelanggan pel ON pel.id_pelanggan = t.id_pelanggan
        LEFT JOIN pengguna pgn ON pgn.id_pengguna = t.id_pengguna
+       LEFT JOIN pengguna pcan ON pcan.id_pengguna = t.dibatalkan_oleh
        LEFT JOIN detail_transaksi dt ON dt.id_transaksi = t.id_transaksi
        ${whereClause}
        GROUP BY
          t.id_transaksi, t.id_pelanggan, pel.nama_pelanggan,
-         t.id_pengguna, pgn.nama_lengkap,
+         t.id_pengguna, t.id_shift, pgn.nama_lengkap,
          t.tanggal_transaksi, t.total_harga, t.metode_pembayaran,
-         t.uang_dibayar, t.kembalian, t.status
+         t.uang_dibayar, t.kembalian, t.status,
+         t.jenis_pembatalan, t.alasan_pembatalan, t.dibatalkan_pada, pcan.nama_lengkap
        ORDER BY t.tanggal_transaksi DESC, t.id_transaksi DESC
        LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       listParams
@@ -153,14 +177,22 @@ export async function POST(request) {
     return NextResponse.json({ error: error.message }, { status: error.status });
   }
 
+  let rawIdempotencyKey = null;
   try {
     const { data: body, error: jsonError } = await parseJsonBody(request);
     if (jsonError) {
       return NextResponse.json({ error: jsonError }, { status: 400 });
     }
+
+    rawIdempotencyKey =
+      body?.idempotency_key ?? request.headers.get("x-idempotency-key") ?? null;
+
     const result = await createSaleTransaction({
       id_pelanggan: body?.id_pelanggan ?? null,
       id_pengguna: session.id_pengguna,
+      id_shift: body?.id_shift ?? null,
+      idempotency_key: rawIdempotencyKey,
+      require_active_shift: true,
       metode_pembayaran: body?.metode_pembayaran,
       uang_dibayar: body?.uang_dibayar ?? null,
       items: body?.items,
@@ -168,14 +200,66 @@ export async function POST(request) {
 
     return NextResponse.json(
       {
-        message: "Transaksi penjualan berhasil disimpan.",
+        message: result.idempotent_replay
+          ? "Transaksi sebelumnya sudah tercatat."
+          : "Transaksi penjualan berhasil disimpan.",
         data: result,
       },
-      { status: 201 }
+      { status: result.idempotent_replay ? 200 : 201 }
     );
   } catch (err) {
+    // Jika terjadi tabrakan paralel exact idempotency key, kembalikan transaksi yang sudah berhasil tersimpan
+    if (err?.code === "23505" && rawIdempotencyKey) {
+      try {
+        const cleanKey = String(rawIdempotencyKey).trim();
+        const existingRes = await query(
+          `SELECT
+             id_transaksi, id_pelanggan, id_pengguna, id_shift, idempotency_key,
+             tanggal_transaksi, total_harga, metode_pembayaran, uang_dibayar, kembalian, status
+           FROM transaksi
+           WHERE id_pengguna = $1 AND idempotency_key = $2`,
+          [session.id_pengguna, cleanKey]
+        );
+        if (existingRes.rowCount > 0) {
+          const trx = existingRes.rows[0];
+          const detailRes = await query(
+            `SELECT
+               dt.id_detail, dt.id_transaksi, dt.id_batch, dt.jumlah, dt.harga_satuan, dt.subtotal,
+               p.nama_produk, p.satuan,
+               TO_CHAR(bs.tanggal_kedaluwarsa, 'YYYY-MM-DD') AS tanggal_kedaluwarsa
+             FROM detail_transaksi dt
+             JOIN batch_stok bs ON bs.id_batch = dt.id_batch
+             JOIN produk p ON p.id_produk = bs.id_produk
+             WHERE dt.id_transaksi = $1
+             ORDER BY dt.id_detail ASC`,
+            [trx.id_transaksi]
+          );
+          return NextResponse.json(
+            {
+              message: "Transaksi sebelumnya sudah tercatat.",
+              data: {
+                transaksi: trx,
+                details: detailRes.rows,
+                idempotent_replay: true,
+              },
+            },
+            { status: 200 }
+          );
+        }
+      } catch {
+        // lanjutkan ke mapper error standar
+      }
+    }
+
     if (err instanceof BusinessError) {
-      return NextResponse.json({ error: err.message }, { status: err.status });
+      return NextResponse.json(
+        {
+          error: err.message,
+          ...(err.code ? { code: err.code } : {}),
+          ...(err.details ? { details: err.details } : {}),
+        },
+        { status: err.status }
+      );
     }
     const mapped = mapPgError(err);
     if (mapped) {
