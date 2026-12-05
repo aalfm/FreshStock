@@ -1,97 +1,81 @@
-import {
-  CheckCircle2,
-  AlertTriangle,
-  XCircle,
-  Clock,
-} from "lucide-react";
-
 const BADGE_MAP = {
+  tersedia: {
+    label: "Tersedia",
+    className: "bg-[#DDF5E8] text-[#087F5B] border-[#B2E6CE]",
+  },
+  terbatas: {
+    label: "Stok Terbatas",
+    className: "bg-[#FEF5E4] text-[#9A5B0C] border-[#F3D7A0]",
+  },
   aman: {
     label: "Stok Aman",
-    className: "bg-[#EAF4E8] text-[#27834A] border-[#C6E3C2]",
-    Icon: CheckCircle2,
+    className: "bg-[#DDF5E8] text-[#087F5B] border-[#B2E6CE]",
   },
   batch_aman: {
     label: "Aman",
-    className: "bg-[#EAF4E8] text-[#27834A] border-[#C6E3C2]",
-    Icon: CheckCircle2,
+    className: "bg-[#DDF5E8] text-[#087F5B] border-[#B2E6CE]",
   },
   menipis: {
     label: "Stok Menipis",
-    className: "bg-[#FEF6E7] text-[#B87410] border-[#F6DFB3]",
-    Icon: AlertTriangle,
+    className: "bg-[#FEF5E4] text-[#9A5B0C] border-[#F3D7A0]",
   },
   habis: {
     label: "Stok Habis",
-    className: "bg-[#FDECEC] text-[#D84B45] border-[#F6C5C3]",
-    Icon: XCircle,
+    className: "bg-[#FDECEC] text-[#B9322D] border-[#F6C1BF]",
   },
   mendekati: {
     label: "Segera Kedaluwarsa",
-    className: "bg-[#FEF6E7] text-[#B87410] border-[#F6DFB3]",
-    Icon: Clock,
+    className: "bg-[#FEF5E4] text-[#9A5B0C] border-[#F3D7A0]",
   },
   kedaluwarsa: {
     label: "Kedaluwarsa",
-    className: "bg-[#FDECEC] text-[#D84B45] border-[#F6C5C3]",
-    Icon: XCircle,
+    className: "bg-[#FDECEC] text-[#B9322D] border-[#F6C1BF]",
   },
   berhasil: {
     label: "Berhasil",
-    className: "bg-[#EAF4E8] text-[#27834A] border-[#C6E3C2]",
-    Icon: CheckCircle2,
+    className: "bg-[#DDF5E8] text-[#087F5B] border-[#B2E6CE]",
   },
   dibatalkan: {
     label: "Dibatalkan",
-    className: "bg-[#FDECEC] text-[#D84B45] border-[#F6C5C3]",
-    Icon: XCircle,
+    className: "bg-[#FDECEC] text-[#B9322D] border-[#F6C1BF]",
   },
   nonaktif: {
     label: "Nonaktif",
-    className: "bg-[#F2F4F1] text-[#68756B] border-[#E4EAE2]",
-    Icon: XCircle,
+    className: "bg-[#F1F6F2] text-[#5B6B62] border-[#D7E3DC]",
   },
   aktif: {
     label: "Aktif",
-    className: "bg-[#EAF4E8] text-[#27834A] border-[#C6E3C2]",
-    Icon: CheckCircle2,
+    className: "bg-[#DDF5E8] text-[#087F5B] border-[#B2E6CE]",
   },
   stok_masuk: {
     label: "Stok Masuk",
-    className: "bg-[#EAF4E8] text-[#27834A] border-[#C6E3C2]",
-    Icon: CheckCircle2,
+    className: "bg-[#DDF5E8] text-[#087F5B] border-[#B2E6CE]",
   },
   penjualan: {
     label: "Penjualan",
-    className: "bg-[#EDF4FB] text-[#3D7DB8] border-[#C3DCF2]",
-    Icon: CheckCircle2,
+    className: "bg-[#E8F3FA] text-[#15618A] border-[#BCDCF0]",
   },
   pembatalan: {
     label: "Pembatalan",
-    className: "bg-[#FEF6E7] text-[#B87410] border-[#F6DFB3]",
-    Icon: AlertTriangle,
+    className: "bg-[#FEF5E4] text-[#9A5B0C] border-[#F3D7A0]",
   },
   pemusnahan: {
     label: "Pemusnahan",
-    className: "bg-[#FDECEC] text-[#D84B45] border-[#F6C5C3]",
-    Icon: XCircle,
+    className: "bg-[#FDECEC] text-[#B9322D] border-[#F6C1BF]",
   },
   penyesuaian: {
     label: "Penyesuaian",
-    className: "bg-[#F2F4F1] text-[#1F2D23] border-[#E4EAE2]",
-    Icon: Clock,
+    className: "bg-[#F1F6F2] text-[#172B24] border-[#D7E3DC]",
   },
 };
 
 export default function StatusBadge({ variant, labelOverride }) {
   const cfg = BADGE_MAP[variant] || BADGE_MAP.aman;
-  const IconComp = cfg.Icon;
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${cfg.className}`}
+      className={`inline-flex items-center rounded-[5px] border px-2 py-0.5 text-[11.5px] font-semibold whitespace-nowrap ${cfg.className}`}
     >
-      <IconComp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-      <span>{labelOverride || cfg.label}</span>
+      {labelOverride || cfg.label}
     </span>
   );
 }

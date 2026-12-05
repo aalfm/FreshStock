@@ -5,6 +5,8 @@ import { Download, RotateCcw, Search } from "lucide-react";
 import AppShell from "./AppShell";
 import StatusBadge from "./StatusBadge";
 import Pagination from "./Pagination";
+import CustomSelect from "./CustomSelect";
+import DatePickerField from "./DatePickerField";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
 import { formatNoTransaksi, formatTanggalWaktu } from "@/lib/format";
 import { downloadCsv } from "@/lib/csv";
@@ -140,82 +142,89 @@ export default function RiwayatStokClient({ user }) {
           type="button"
           onClick={handleExportCsv}
           disabled={items.length === 0 || loading}
-          className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#E4EAE2] bg-white px-3.5 py-2 text-sm font-semibold text-[#1F2D23] hover:bg-[#F7F9F5] disabled:opacity-50"
+          className="fs-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-sm"
         >
-          <Download className="h-4 w-4 text-[#2F7D45]" />
+          <Download className="h-4 w-4 text-[#087F5B]" strokeWidth={1.75} />
           <span>Unduh CSV</span>
         </button>
       }
     >
       {/* Filter */}
-      <div className="mb-4 flex flex-col gap-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#68756B]" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Cari produk atau catatan..."
-              className="w-full rounded-[10px] border border-[#E4EAE2] bg-white pl-10 pr-4 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-            />
-          </div>
-          <select
-            value={jenis}
-            onChange={(e) => {
-              setJenis(e.target.value);
-              setPage(1);
-            }}
-            aria-label="Filter jenis pergerakan"
-            className="rounded-[10px] border border-[#E4EAE2] bg-white px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-          >
-            <option value="">Semua Pergerakan</option>
-            <option value="stok_masuk">Stok Masuk</option>
-            <option value="penjualan">Penjualan</option>
-            <option value="pembatalan">Pembatalan</option>
-            <option value="pemusnahan">Pemusnahan</option>
-            <option value="penyesuaian">Penyesuaian</option>
-          </select>
-          <input
-            type="date"
-            value={dateFrom}
-            onChange={(e) => {
-              setDateFrom(e.target.value);
-              setPage(1);
-            }}
-            aria-label="Dari tanggal"
-            className="rounded-[10px] border border-[#E4EAE2] bg-white px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+      <div className="mb-4 flex flex-wrap items-center gap-2.5">
+        <div className="relative w-full md:flex-1 md:min-w-[200px] lg:max-w-[400px]">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#718078]"
+            strokeWidth={1.75}
           />
           <input
-            type="date"
-            value={dateTo}
+            type="text"
+            value={search}
             onChange={(e) => {
-              setDateTo(e.target.value);
+              setSearch(e.target.value);
               setPage(1);
             }}
-            aria-label="Sampai tanggal"
-            className="rounded-[10px] border border-[#E4EAE2] bg-white px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+            placeholder="Cari produk atau catatan..."
+            className="fs-input fs-filter-control w-full pl-9 pr-3"
           />
         </div>
+        <CustomSelect
+          size="compact"
+          value={jenis}
+          onChange={(val) => {
+            setJenis(val);
+            setPage(1);
+          }}
+          ariaLabel="Filter jenis pergerakan"
+          className="w-full sm:w-[176px] shrink-0"
+          options={[
+            { value: "", label: "Semua Pergerakan" },
+            { value: "stok_masuk", label: "Stok Masuk" },
+            { value: "penjualan", label: "Penjualan" },
+            { value: "pembatalan", label: "Pembatalan" },
+            { value: "pemusnahan", label: "Pemusnahan" },
+            { value: "penyesuaian", label: "Penyesuaian" },
+          ]}
+        />
+        <DatePickerField
+          size="compact"
+          value={dateFrom}
+          max={dateTo}
+          onChange={(val) => {
+            setDateFrom(val);
+            setPage(1);
+          }}
+          ariaLabel="Dari tanggal"
+          title="Dari tanggal"
+          placeholder="Dari tanggal"
+          className="w-[calc(50%-5px)] sm:w-[144px] shrink-0"
+        />
+        <DatePickerField
+          size="compact"
+          value={dateTo}
+          min={dateFrom}
+          onChange={(val) => {
+            setDateTo(val);
+            setPage(1);
+          }}
+          ariaLabel="Sampai tanggal"
+          title="Sampai tanggal"
+          placeholder="Sampai tanggal"
+          className="w-[calc(50%-5px)] sm:w-[144px] shrink-0"
+        />
         {hasFilters && (
-          <div>
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#E4EAE2] bg-white px-3 py-1.5 text-xs font-semibold text-[#68756B] hover:bg-[#F7F9F5] hover:text-[#1F2D23]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Reset Filter
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="fs-btn-secondary inline-flex h-[36px] shrink-0 items-center gap-1.5 px-2.5 text-xs text-[#718078]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <span>Reset</span>
+          </button>
         )}
       </div>
 
       {/* Table */}
-      <div className="rounded-[14px] border border-[#E4EAE2] bg-white overflow-hidden">
+      <div className="fs-card overflow-hidden">
         {loading ? (
           <LoadingState rows={5} />
         ) : error ? (
@@ -232,45 +241,46 @@ export default function RiwayatStokClient({ user }) {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-[#F7F9F5] border-b border-[#E4EAE2] text-xs font-semibold text-[#68756B]">
+              <table className="fs-table">
+                <thead>
                   <tr>
-                    <th className="px-5 py-3.5">Waktu</th>
-                    <th className="px-5 py-3.5">Produk & Batch</th>
-                    <th className="px-5 py-3.5">Jenis</th>
-                    <th className="px-5 py-3.5 text-right">Perubahan</th>
-                    <th className="px-5 py-3.5 text-right">Sebelum → Sesudah</th>
-                    <th className="px-5 py-3.5">Pelaksana</th>
-                    <th className="px-5 py-3.5">Catatan</th>
+                    <th>Waktu</th>
+                    <th>Produk & Batch</th>
+                    <th>Jenis</th>
+                    <th>Perubahan</th>
+                    <th>Stok Sebelum</th>
+                    <th>Stok Sesudah</th>
+                    <th>Pelaksana</th>
+                    <th>Catatan</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E4EAE2]">
+                <tbody>
                   {items.map((r) => (
-                    <tr key={r.id_riwayat} className="hover:bg-[#F7F9F5]/60">
-                      <td className="px-5 py-3.5 text-xs text-[#68756B] whitespace-nowrap">
+                    <tr key={r.id_riwayat}>
+                      <td className="fs-tabular text-xs text-[#718078] whitespace-nowrap">
                         {formatTanggalWaktu(r.created_at)}
                       </td>
-                      <td className="px-5 py-3.5">
-                        <p className="font-semibold text-[#1F2D23]">
+                      <td className="min-w-[135px] max-w-[175px]">
+                        <p className="truncate font-semibold text-[#172B24]">
                           {r.nama_produk}
                         </p>
-                        <p className="text-xs text-[#68756B]">
+                        <p className="fs-tabular text-xs text-[#718078] whitespace-nowrap">
                           Batch #{r.id_batch}
                           {r.referensi_id
                             ? ` · ${formatNoTransaksi(r.referensi_id)}`
                             : ""}
                         </p>
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td className="whitespace-nowrap">
                         <StatusBadge variant={r.jenis_pergerakan} />
                       </td>
                       <td
-                        className={`px-5 py-3.5 text-right font-bold ${
+                        className={`fs-tabular text-xs sm:text-sm font-bold whitespace-nowrap ${
                           r.perubahan_stok > 0
-                            ? "text-[#27834A]"
+                            ? "text-[#087F5B]"
                             : r.perubahan_stok < 0
-                            ? "text-[#D84B45]"
-                            : "text-[#68756B]"
+                            ? "text-[#B9322D]"
+                            : "text-[#718078]"
                         }`}
                       >
                         {r.perubahan_stok > 0
@@ -278,13 +288,22 @@ export default function RiwayatStokClient({ user }) {
                           : r.perubahan_stok}{" "}
                         {r.satuan}
                       </td>
-                      <td className="px-5 py-3.5 text-right text-xs font-medium text-[#1F2D23]">
-                        {r.stok_sebelum} → {r.stok_sesudah} {r.satuan}
+                      <td className="fs-tabular text-xs font-medium text-[#718078] whitespace-nowrap">
+                        {r.stok_sebelum} {r.satuan}
                       </td>
-                      <td className="px-5 py-3.5 text-xs text-[#68756B]">
+                      <td className="fs-tabular text-xs font-semibold text-[#172B24] whitespace-nowrap">
+                        {r.stok_sesudah} {r.satuan}
+                      </td>
+                      <td
+                        className="text-xs text-[#718078] max-w-[115px] truncate"
+                        title={r.nama_pengguna}
+                      >
                         {r.nama_pengguna}
                       </td>
-                      <td className="px-5 py-3.5 text-xs text-[#68756B]">
+                      <td
+                        className="text-xs text-[#718078] max-w-[155px] truncate"
+                        title={r.catatan || ""}
+                      >
                         {r.catatan || "-"}
                       </td>
                     </tr>

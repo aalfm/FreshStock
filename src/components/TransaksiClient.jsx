@@ -3,10 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Eye, Search, Ban, Printer, RotateCcw } from "lucide-react";
 import AppShell from "./AppShell";
+import FreshStockLogo from "./FreshStockLogo";
 import StatusBadge from "./StatusBadge";
 import ConfirmDialog from "./ConfirmDialog";
 import Modal from "./Modal";
 import Pagination from "./Pagination";
+import CustomSelect from "./CustomSelect";
+import DatePickerField from "./DatePickerField";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
 import { useToast } from "./ToastProvider";
 import {
@@ -163,71 +166,76 @@ export default function TransaksiClient({ user }) {
     >
       <div className="no-print">
         {/* Filter */}
-        <div className="mb-4 flex flex-col gap-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="relative">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#68756B]" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="Cari no. transaksi / pelanggan..."
-                className="w-full rounded-[10px] border border-[#E4EAE2] bg-white pl-10 pr-4 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-              />
-            </div>
-            <select
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setPage(1);
-              }}
-              aria-label="Filter status transaksi"
-              className="rounded-[10px] border border-[#E4EAE2] bg-white px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-            >
-              <option value="">Semua Status</option>
-              <option value="berhasil">Berhasil</option>
-              <option value="dibatalkan">Dibatalkan</option>
-            </select>
-            <input
-              type="date"
-              value={dateFrom}
-              onChange={(e) => {
-                setDateFrom(e.target.value);
-                setPage(1);
-              }}
-              aria-label="Dari tanggal"
-              className="rounded-[10px] border border-[#E4EAE2] bg-white px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+        <div className="mb-4 flex flex-wrap items-center gap-2.5">
+          <div className="relative w-full md:flex-1 md:min-w-[200px] lg:max-w-[360px]">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#718078]"
+              strokeWidth={1.75}
             />
             <input
-              type="date"
-              value={dateTo}
+              type="text"
+              value={search}
               onChange={(e) => {
-                setDateTo(e.target.value);
+                setSearch(e.target.value);
                 setPage(1);
               }}
-              aria-label="Sampai tanggal"
-              className="rounded-[10px] border border-[#E4EAE2] bg-white px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+              placeholder="Cari no. transaksi / pelanggan..."
+              className="fs-input fs-input-compact w-full pl-9 pr-3"
             />
           </div>
+          <CustomSelect
+            size="compact"
+            value={statusFilter}
+            onChange={(val) => {
+              setStatusFilter(val);
+              setPage(1);
+            }}
+            ariaLabel="Filter status transaksi"
+            className="w-full sm:w-[172px] shrink-0"
+            options={[
+              { value: "", label: "Semua Status" },
+              { value: "berhasil", label: "Berhasil" },
+              { value: "dibatalkan", label: "Dibatalkan" },
+            ]}
+          />
+          <DatePickerField
+            size="compact"
+            value={dateFrom}
+            max={dateTo}
+            onChange={(val) => {
+              setDateFrom(val);
+              setPage(1);
+            }}
+            ariaLabel="Dari tanggal"
+            placeholder="Dari tanggal"
+            className="w-[calc(50%-5px)] sm:w-[148px] shrink-0"
+          />
+          <DatePickerField
+            size="compact"
+            value={dateTo}
+            min={dateFrom}
+            onChange={(val) => {
+              setDateTo(val);
+              setPage(1);
+            }}
+            ariaLabel="Sampai tanggal"
+            placeholder="Sampai tanggal"
+            className="w-[calc(50%-5px)] sm:w-[148px] shrink-0"
+          />
           {hasFilters && (
-            <div>
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#E4EAE2] bg-white px-3 py-1.5 text-xs font-semibold text-[#68756B] hover:bg-[#F7F9F5] hover:text-[#1F2D23]"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Reset Filter
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="fs-btn-secondary inline-flex h-[36px] shrink-0 items-center gap-1.5 px-2.5 text-xs text-[#718078]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <span>Reset</span>
+            </button>
           )}
         </div>
 
         {/* Table */}
-        <div className="rounded-[14px] border border-[#E4EAE2] bg-white overflow-hidden">
+        <div className="fs-card overflow-hidden">
           {loading ? (
             <LoadingState rows={5} />
           ) : error ? (
@@ -244,46 +252,46 @@ export default function TransaksiClient({ user }) {
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-[#F7F9F5] border-b border-[#E4EAE2] text-xs font-semibold text-[#68756B]">
+                <table className="fs-table">
+                  <thead>
                     <tr>
-                      <th className="px-5 py-3.5">No. Transaksi</th>
-                      <th className="px-5 py-3.5">Tanggal</th>
-                      <th className="px-5 py-3.5">Pelanggan</th>
-                      <th className="px-5 py-3.5">Metode</th>
-                      <th className="px-5 py-3.5 text-right">Total</th>
-                      <th className="px-5 py-3.5">Status</th>
-                      <th className="px-5 py-3.5 text-right">Aksi</th>
+                      <th>No. Transaksi</th>
+                      <th>Tanggal</th>
+                      <th>Pelanggan</th>
+                      <th>Metode</th>
+                      <th>Total</th>
+                      <th>Status</th>
+                      <th>Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E4EAE2]">
+                  <tbody>
                     {items.map((t) => (
-                      <tr key={t.id_transaksi} className="hover:bg-[#F7F9F5]/60">
-                        <td className="px-5 py-3.5 font-semibold text-[#1F2D23]">
+                      <tr key={t.id_transaksi}>
+                        <td className="fs-tabular font-semibold text-[#172B24] whitespace-nowrap">
                           {formatNoTransaksi(t.id_transaksi)}
                         </td>
-                        <td className="px-5 py-3.5 text-[#68756B]">
+                        <td className="fs-tabular text-[#718078] whitespace-nowrap">
                           {formatTanggalWaktu(t.tanggal_transaksi)}
                         </td>
-                        <td className="px-5 py-3.5 text-[#1F2D23]">
+                        <td className="font-medium text-[#172B24] max-w-[220px] truncate">
                           {t.nama_pelanggan}
                         </td>
-                        <td className="px-5 py-3.5 text-[#68756B]">
+                        <td className="text-[#718078] whitespace-nowrap">
                           {t.metode_pembayaran}
                         </td>
-                        <td className="px-5 py-3.5 text-right font-semibold text-[#1F2D23]">
+                        <td className="fs-tabular font-semibold text-[#172B24] whitespace-nowrap">
                           {formatRupiah(t.total_harga)}
                         </td>
-                        <td className="px-5 py-3.5">
+                        <td className="whitespace-nowrap">
                           <StatusBadge variant={t.status} />
                         </td>
-                        <td className="px-5 py-3.5 text-right">
+                        <td className="whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => openDetail(t.id_transaksi)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#E4EAE2] px-2.5 py-1.5 text-xs font-semibold text-[#2F7D45] hover:bg-[#EAF4E8]"
+                            className="inline-flex items-center gap-1 rounded-[6px] border border-[#E0EAE3] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#087F5B] hover:bg-[#DDF5E8]/60 hover:border-[#B2E6CE] transition-colors"
                           >
-                            <Eye className="h-3.5 w-3.5" />
+                            <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
                             Detail
                           </button>
                         </td>
@@ -312,62 +320,71 @@ export default function TransaksiClient({ user }) {
           <LoadingState rows={4} />
         ) : detail ? (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-[12px] bg-[#F7F9F5] p-4 text-sm">
+            <div className="flex items-center justify-between gap-3 pb-2 border-b border-[#E0EAE3]">
+              <FreshStockLogo
+                variant="light"
+                size="sm"
+                subtitle="Salinan Struk Transaksi"
+              />
+              <StatusBadge variant={detail.status} />
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-[8px] border border-[#E0EAE3] bg-[#F7FAF6] p-4 text-sm">
               <div>
-                <p className="text-xs text-[#68756B]">No. Transaksi</p>
-                <p className="font-semibold text-[#1F2D23]">
+                <p className="text-xs text-[#718078]">No. Transaksi</p>
+                <p className="fs-tabular font-semibold text-[#172B24]">
                   {formatNoTransaksi(detail.id_transaksi)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#68756B]">Tanggal</p>
-                <p className="font-medium text-[#1F2D23]">
+                <p className="text-xs text-[#718078]">Tanggal</p>
+                <p className="fs-tabular font-medium text-[#172B24]">
                   {formatTanggalWaktu(detail.tanggal_transaksi)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#68756B]">Pelanggan</p>
-                <p className="font-semibold text-[#1F2D23]">
+                <p className="text-xs text-[#718078]">Pelanggan</p>
+                <p className="font-semibold text-[#172B24]">
                   {detail.nama_pelanggan}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#68756B]">Status</p>
-                <div className="mt-0.5">
-                  <StatusBadge variant={detail.status} />
-                </div>
+                <p className="text-xs text-[#718078]">Kasir</p>
+                <p className="font-semibold text-[#172B24]">
+                  {detail.nama_kasir}
+                </p>
               </div>
             </div>
 
-            <div className="overflow-x-auto rounded-[10px] border border-[#E4EAE2]">
-              <table className="w-full text-left text-xs sm:text-sm">
-                <thead className="bg-[#F7F9F5] border-b border-[#E4EAE2] text-[#68756B]">
+            <div className="overflow-x-auto rounded-[8px] border border-[#E0EAE3]">
+              <table className="fs-table-compact">
+                <thead>
                   <tr>
-                    <th className="px-3.5 py-2.5">Produk & Batch</th>
-                    <th className="px-3.5 py-2.5 text-right">Qty</th>
-                    <th className="px-3.5 py-2.5 text-right">Harga Satuan</th>
-                    <th className="px-3.5 py-2.5 text-right">Subtotal</th>
+                    <th>Produk & Batch</th>
+                    <th>Qty</th>
+                    <th>Harga Satuan</th>
+                    <th>Subtotal</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E4EAE2]">
+                <tbody>
                   {detail.details?.map((d) => (
                     <tr key={d.id_detail}>
-                      <td className="px-3.5 py-2.5">
-                        <p className="font-semibold text-[#1F2D23]">
+                      <td>
+                        <p className="font-semibold text-[#172B24]">
                           {d.nama_produk}
                         </p>
-                        <p className="text-[11px] text-[#68756B]">
+                        <p className="fs-tabular text-[11px] text-[#718078]">
                           Batch #{d.id_batch} · Exp:{" "}
                           {formatTanggal(d.tanggal_kedaluwarsa)}
                         </p>
                       </td>
-                      <td className="px-3.5 py-2.5 text-right">
+                      <td className="fs-tabular whitespace-nowrap">
                         {d.jumlah} {d.satuan}
                       </td>
-                      <td className="px-3.5 py-2.5 text-right text-[#68756B]">
+                      <td className="fs-tabular text-[#718078] whitespace-nowrap">
                         {formatRupiah(d.harga_satuan)}
                       </td>
-                      <td className="px-3.5 py-2.5 text-right font-semibold text-[#1F2D23]">
+                      <td className="fs-tabular font-semibold text-[#172B24] whitespace-nowrap">
                         {formatRupiah(d.subtotal)}
                       </td>
                     </tr>
@@ -376,18 +393,17 @@ export default function TransaksiClient({ user }) {
               </table>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-[#EAF4E8] px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[#B2E6CE] bg-[#DDF5E8]/55 px-4 py-3">
               <div className="space-y-0.5">
-                <p className="text-xs text-[#68756B]">
-                  Pembayaran: {detail.metode_pembayaran} · Kasir:{" "}
-                  {detail.nama_kasir}
+                <p className="text-xs text-[#718078]">
+                  Pembayaran: {detail.metode_pembayaran}
                 </p>
-                <p className="text-base font-bold text-[#2F7D45]">
+                <p className="fs-tabular text-base font-bold text-[#087F5B]">
                   Total: {formatRupiah(detail.total_harga)}
                 </p>
                 {detail.uang_dibayar !== null &&
                   detail.uang_dibayar !== undefined && (
-                    <p className="text-xs text-[#1F2D23]">
+                    <p className="fs-tabular text-xs text-[#172B24]">
                       Tunai: {formatRupiah(detail.uang_dibayar)} · Kembalian:{" "}
                       <strong>{formatRupiah(detail.kembalian || 0)}</strong>
                     </p>
@@ -398,18 +414,18 @@ export default function TransaksiClient({ user }) {
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#E4EAE2] bg-white px-3.5 py-2 text-xs font-semibold text-[#1F2D23] hover:bg-[#F7F9F5]"
+                  className="fs-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs"
                 >
-                  <Printer className="h-4 w-4 text-[#2F7D45]" />
+                  <Printer className="h-4 w-4 text-[#087F5B]" strokeWidth={1.75} />
                   Cetak Struk
                 </button>
                 {user.peran === "admin" && detail.status === "berhasil" && (
                   <button
                     type="button"
                     onClick={() => setCancelTarget(detail)}
-                    className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#D84B45] bg-white px-3.5 py-2 text-xs font-semibold text-[#D84B45] hover:bg-[#FDECEC]"
+                    className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#F6C1BF] bg-white px-3.5 py-2 text-xs font-semibold text-[#B9322D] hover:bg-[#FDECEC] transition-colors"
                   >
-                    <Ban className="h-4 w-4" />
+                    <Ban className="h-4 w-4" strokeWidth={1.75} />
                     Batalkan Transaksi
                   </button>
                 )}

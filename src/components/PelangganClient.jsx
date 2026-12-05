@@ -146,37 +146,40 @@ export default function PelangganClient({ user }) {
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#2F7D45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#256638]"
+          className="fs-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4" strokeWidth={1.75} />
           <span>Tambah Pelanggan</span>
         </button>
       }
     >
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#68756B]" />
+      <div className="mb-4 flex flex-wrap items-center gap-2.5">
+        <div className="relative w-full sm:flex-1 sm:max-w-sm">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#718078]"
+            strokeWidth={1.75}
+          />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari nama atau nomor HP..."
-            className="w-full rounded-[10px] border border-[#E4EAE2] bg-white pl-10 pr-4 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+            className="fs-input fs-input-compact w-full pl-9 pr-3"
           />
         </div>
         {search && (
           <button
             type="button"
             onClick={() => setSearch("")}
-            className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#E4EAE2] bg-white px-3 py-2 text-xs font-semibold text-[#68756B] hover:bg-[#F7F9F5] hover:text-[#1F2D23]"
+            className="fs-btn-secondary inline-flex h-[36px] items-center gap-1.5 px-3 text-xs text-[#718078]"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
+            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
             Reset
           </button>
         )}
       </div>
 
-      <div className="rounded-[14px] border border-[#E4EAE2] bg-white overflow-hidden">
+      <div className="fs-card overflow-hidden">
         {loading ? (
           <LoadingState rows={4} />
         ) : error ? (
@@ -192,9 +195,9 @@ export default function PelangganClient({ user }) {
                 <button
                   type="button"
                   onClick={openCreate}
-                  className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#2F7D45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#256638]"
+                  className="fs-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm"
                 >
-                  <Plus className="h-4 w-4" />
+                  <Plus className="h-4 w-4" strokeWidth={1.75} />
                   Tambah Pelanggan
                 </button>
               }
@@ -202,48 +205,48 @@ export default function PelangganClient({ user }) {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-[#F7F9F5] border-b border-[#E4EAE2] text-xs font-semibold text-[#68756B]">
+            <table className="fs-table">
+              <thead>
                 <tr>
-                  <th className="px-5 py-3.5">Nama Pelanggan</th>
-                  <th className="px-5 py-3.5">Nomor HP</th>
-                  <th className="px-5 py-3.5">Alamat</th>
-                  <th className="px-5 py-3.5 text-right">Transaksi</th>
-                  <th className="px-5 py-3.5 text-right">Aksi</th>
+                  <th>Nama Pelanggan</th>
+                  <th>Nomor HP</th>
+                  <th>Alamat</th>
+                  <th>Transaksi</th>
+                  <th>Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E4EAE2]">
+              <tbody>
                 {items.map((item) => (
-                  <tr key={item.id_pelanggan} className="hover:bg-[#F7F9F5]/60">
-                    <td className="px-5 py-3.5 font-semibold text-[#1F2D23]">
+                  <tr key={item.id_pelanggan}>
+                    <td className="font-semibold text-[#172B24] whitespace-nowrap">
                       {item.nama_pelanggan}
                     </td>
-                    <td className="px-5 py-3.5 text-[#68756B]">
+                    <td className="fs-tabular text-[#718078] whitespace-nowrap">
                       {item.no_hp || "-"}
                     </td>
-                    <td className="px-5 py-3.5 text-[#68756B]">
+                    <td className="text-[#718078] max-w-[300px] truncate">
                       {item.alamat || "-"}
                     </td>
-                    <td className="px-5 py-3.5 text-right font-medium text-[#1F2D23]">
+                    <td className="fs-tabular font-semibold text-[#172B24] whitespace-nowrap">
                       {item.jumlah_transaksi}
                     </td>
-                    <td className="px-5 py-3.5 text-right">
+                    <td className="whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => openEdit(item)}
                           aria-label={`Edit ${item.nama_pelanggan}`}
-                          className="rounded-lg border border-[#E4EAE2] p-1.5 text-[#68756B] hover:bg-[#F7F9F5] hover:text-[#1F2D23]"
+                          className="rounded-[6px] border border-[#E0EAE3] p-1.5 text-[#718078] hover:bg-[#F1F6F2] hover:text-[#172B24] transition-colors"
                         >
-                          <Pencil className="h-4 w-4" />
+                          <Pencil className="h-4 w-4" strokeWidth={1.75} />
                         </button>
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(item)}
                           aria-label={`Hapus ${item.nama_pelanggan}`}
-                          className="rounded-lg border border-[#E4EAE2] p-1.5 text-[#D84B45] hover:bg-[#FDECEC]"
+                          className="rounded-[6px] border border-[#E0EAE3] p-1.5 text-[#B9322D] hover:bg-[#FDECEC] transition-colors"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                         </button>
                       </div>
                     </td>
@@ -264,7 +267,7 @@ export default function PelangganClient({ user }) {
       >
         <form onSubmit={handleSave} className="space-y-4">
           <div>
-            <label className="block text-[13px] font-medium text-[#1F2D23]">
+            <label className="block text-[13px] font-semibold text-[#172B24]">
               Nama Pelanggan <span className="text-[#D84B45]">*</span>
             </label>
             <input
@@ -274,11 +277,11 @@ export default function PelangganClient({ user }) {
               value={nama}
               onChange={(e) => setNama(e.target.value)}
               placeholder="Contoh: Warung Bu Tini"
-              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+              className="fs-input mt-1.5 w-full px-3.5 py-2 text-sm"
             />
           </div>
           <div>
-            <label className="block text-[13px] font-medium text-[#1F2D23]">
+            <label className="block text-[13px] font-semibold text-[#172B24]">
               Nomor HP
             </label>
             <input
@@ -287,11 +290,11 @@ export default function PelangganClient({ user }) {
               value={noHp}
               onChange={(e) => setNoHp(e.target.value)}
               placeholder="0812xxxxxxxx"
-              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+              className="fs-input fs-tabular mt-1.5 w-full px-3.5 py-2 text-sm"
             />
           </div>
           <div>
-            <label className="block text-[13px] font-medium text-[#1F2D23]">
+            <label className="block text-[13px] font-semibold text-[#172B24]">
               Alamat
             </label>
             <textarea
@@ -299,21 +302,21 @@ export default function PelangganClient({ user }) {
               value={alamat}
               onChange={(e) => setAlamat(e.target.value)}
               placeholder="Alamat lengkap (opsional)"
-              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+              className="fs-input mt-1.5 w-full px-3.5 py-2 text-sm"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="rounded-[10px] border border-[#E4EAE2] bg-white px-4 py-2 text-sm font-semibold text-[#1F2D23] hover:bg-[#F7F9F5]"
+              className="fs-btn-secondary px-4 py-2 text-sm"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-[10px] bg-[#2F7D45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#256638] disabled:opacity-60"
+              className="fs-btn-primary px-4 py-2 text-sm"
             >
               {saving ? "Menyimpan..." : "Simpan"}
             </button>

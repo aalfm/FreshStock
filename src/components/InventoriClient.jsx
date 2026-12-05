@@ -15,6 +15,8 @@ import StatusBadge from "./StatusBadge";
 import ConfirmDialog from "./ConfirmDialog";
 import Modal from "./Modal";
 import Pagination from "./Pagination";
+import CustomSelect from "./CustomSelect";
+import DatePickerField from "./DatePickerField";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
 import { useToast } from "./ToastProvider";
 import { formatTanggal } from "@/lib/format";
@@ -245,61 +247,61 @@ export default function InventoriClient({ user, initialStatus = "" }) {
             type="button"
             onClick={handleExportCsv}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#E4EAE2] bg-white px-3.5 py-2 text-sm font-semibold text-[#1F2D23] hover:bg-[#F7F9F5] disabled:opacity-50"
+            className="fs-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-sm"
           >
-            <Download className="h-4 w-4 text-[#2F7D45]" />
+            <Download className="h-4 w-4 text-[#087F5B]" strokeWidth={1.75} />
             <span className="hidden sm:inline">Unduh CSV</span>
           </button>
           <Link
             href="/stok-masuk"
-            className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#2F7D45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#256638]"
+            className="fs-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm"
           >
-            <PackagePlus className="h-4 w-4" />
+            <PackagePlus className="h-4 w-4" strokeWidth={1.75} />
             <span>Catat Stok Masuk</span>
           </Link>
         </div>
       }
     >
-      {/* 4 Kartu Ringkasan */}
+      {/* 5 Summary Metrics */}
       {summary && (
-        <div className="mb-5 grid grid-cols-2 lg:grid-cols-5 gap-4">
-          <div className="rounded-[14px] border border-[#E4EAE2] bg-white p-4">
-            <p className="text-xs font-medium text-[#68756B]">
+        <div className="mb-5 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3.5">
+          <div className="fs-card p-4 border-l-[3px] border-l-[#159B68]">
+            <p className="text-xs font-semibold text-[#718078]">
               Total Stok Layak Jual
             </p>
-            <p className="mt-1.5 text-2xl font-bold text-[#2F7D45]">
+            <p className="fs-tabular mt-1.5 text-2xl font-bold text-[#087F5B]">
               {summary.total_stok_layak}
             </p>
           </div>
-          <div className="rounded-[14px] border border-[#E4EAE2] bg-white p-4">
-            <p className="text-xs font-medium text-[#68756B]">
+          <div className="fs-card p-4 border-l-[3px] border-l-[#D98218]">
+            <p className="text-xs font-semibold text-[#718078]">
               Produk Stok Menipis
             </p>
-            <p className="mt-1.5 text-2xl font-bold text-[#D99122]">
+            <p className="fs-tabular mt-1.5 text-2xl font-bold text-[#172B24]">
               {summary.produk_stok_menipis}
             </p>
           </div>
-          <div className="rounded-[14px] border border-[#E4EAE2] bg-white p-4">
-            <p className="text-xs font-medium text-[#68756B]">
+          <div className="fs-card p-4 border-l-[3px] border-l-[#D84B45]">
+            <p className="text-xs font-semibold text-[#718078]">
               Produk Stok Habis
             </p>
-            <p className="mt-1.5 text-2xl font-bold text-[#D84B45]">
+            <p className="fs-tabular mt-1.5 text-2xl font-bold text-[#B9322D]">
               {summary.produk_stok_habis ?? 0}
             </p>
           </div>
-          <div className="rounded-[14px] border border-[#E4EAE2] bg-white p-4">
-            <p className="text-xs font-medium text-[#68756B]">
+          <div className="fs-card p-4 border-l-[3px] border-l-[#D98218]">
+            <p className="text-xs font-semibold text-[#718078]">
               Batch Segera Kedaluwarsa
             </p>
-            <p className="mt-1.5 text-2xl font-bold text-[#D99122]">
+            <p className="fs-tabular mt-1.5 text-2xl font-bold text-[#9A5B0C]">
               {summary.batch_mendekati}
             </p>
           </div>
-          <div className="rounded-[14px] border border-[#E4EAE2] bg-white p-4">
-            <p className="text-xs font-medium text-[#68756B]">
+          <div className="fs-card p-4 border-l-[3px] border-l-[#D84B45] col-span-2 md:col-span-1">
+            <p className="text-xs font-semibold text-[#718078]">
               Batch Kedaluwarsa
             </p>
-            <p className="mt-1.5 text-2xl font-bold text-[#D84B45]">
+            <p className="fs-tabular mt-1.5 text-2xl font-bold text-[#B9322D]">
               {summary.batch_kedaluwarsa}
             </p>
           </div>
@@ -307,93 +309,99 @@ export default function InventoriClient({ user, initialStatus = "" }) {
       )}
 
       {/* Filter Bar */}
-      <div className="mb-4 flex flex-col gap-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-          <div className="relative sm:col-span-2 lg:col-span-2">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#68756B]" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Cari nama produk..."
-              className="w-full rounded-[10px] border border-[#E4EAE2] bg-white pl-10 pr-4 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-            />
-          </div>
-          <select
-            value={filterKategori}
+      <div className="mb-4 flex flex-wrap items-center gap-2.5">
+        <div className="relative w-full md:flex-1 md:min-w-[180px] lg:max-w-[300px]">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#718078]"
+            strokeWidth={1.75}
+          />
+          <input
+            type="text"
+            value={search}
             onChange={(e) => {
-              setFilterKategori(e.target.value);
+              setSearch(e.target.value);
               setPage(1);
             }}
-            aria-label="Filter kategori"
-            className="rounded-[10px] border border-[#E4EAE2] bg-white px-3 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-          >
-            <option value="">Semua Kategori</option>
-            {categories.map((c) => (
-              <option key={c.id_kategori} value={c.id_kategori}>
-                {c.nama_kategori}
-              </option>
-            ))}
-          </select>
-          <select
-            value={filterStatus}
-            onChange={(e) => {
-              setFilterStatus(e.target.value);
+            placeholder="Cari nama produk..."
+            className="fs-input fs-input-compact w-full pl-9 pr-3"
+          />
+        </div>
+        <CustomSelect
+          size="compact"
+          value={filterKategori}
+          onChange={(val) => {
+            setFilterKategori(val);
+            setPage(1);
+          }}
+          ariaLabel="Filter kategori"
+          className="w-full sm:w-[175px] shrink-0"
+          options={[
+            { value: "", label: "Semua Kategori" },
+            ...categories.map((c) => ({
+              value: String(c.id_kategori),
+              label: c.nama_kategori,
+            })),
+          ]}
+        />
+        <CustomSelect
+          size="compact"
+          value={filterStatus}
+          onChange={(val) => {
+            setFilterStatus(val);
+            setPage(1);
+          }}
+          ariaLabel="Filter status batch"
+          className="w-full sm:w-[170px] shrink-0"
+          options={[
+            { value: "", label: "Semua Status" },
+            { value: "aman", label: "Aman" },
+            { value: "mendekati", label: "Segera Kedaluwarsa" },
+            { value: "kedaluwarsa", label: "Kedaluwarsa" },
+          ]}
+        />
+        <div className="flex w-full sm:w-auto items-center gap-2 shrink-0">
+          <DatePickerField
+            size="compact"
+            value={expFrom}
+            max={expTo}
+            onChange={(val) => {
+              setExpFrom(val);
               setPage(1);
             }}
-            aria-label="Filter status batch"
-            className="rounded-[10px] border border-[#E4EAE2] bg-white px-3 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-          >
-            <option value="">Semua Status</option>
-            <option value="aman">Aman</option>
-            <option value="mendekati">Segera Kedaluwarsa</option>
-            <option value="kedaluwarsa">Kedaluwarsa</option>
-          </select>
-          <div className="flex items-center gap-2 sm:col-span-2 lg:col-span-2">
-            <input
-              type="date"
-              value={expFrom}
-              onChange={(e) => {
-                setExpFrom(e.target.value);
-                setPage(1);
-              }}
-              aria-label="Kedaluwarsa dari"
-              title="Kedaluwarsa dari"
-              className="min-w-0 flex-1 rounded-[10px] border border-[#E4EAE2] bg-white px-3 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-            />
-            <span className="shrink-0 text-xs text-[#68756B]">-</span>
-            <input
-              type="date"
-              value={expTo}
-              onChange={(e) => {
-                setExpTo(e.target.value);
-                setPage(1);
-              }}
-              aria-label="Kedaluwarsa sampai"
-              title="Kedaluwarsa sampai"
-              className="min-w-0 flex-1 rounded-[10px] border border-[#E4EAE2] bg-white px-3 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-            />
-          </div>
+            ariaLabel="Kedaluwarsa dari"
+            title="Kedaluwarsa dari"
+            placeholder="Exp. dari"
+            className="flex-1 sm:w-[144px] sm:flex-none"
+          />
+          <span className="shrink-0 text-xs text-[#718078]">-</span>
+          <DatePickerField
+            size="compact"
+            value={expTo}
+            min={expFrom}
+            onChange={(val) => {
+              setExpTo(val);
+              setPage(1);
+            }}
+            ariaLabel="Kedaluwarsa sampai"
+            title="Kedaluwarsa sampai"
+            placeholder="Exp. sampai"
+            className="flex-1 sm:w-[144px] sm:flex-none"
+          />
         </div>
         {hasFilters && (
-          <div>
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#E4EAE2] bg-white px-3 py-1.5 text-xs font-semibold text-[#68756B] hover:bg-[#F7F9F5] hover:text-[#1F2D23]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Reset Filter
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="fs-btn-secondary inline-flex h-[36px] shrink-0 items-center gap-1.5 px-2.5 text-xs text-[#718078]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <span>Reset</span>
+          </button>
         )}
       </div>
 
       {/* Table */}
-      <div className="rounded-[14px] border border-[#E4EAE2] bg-white overflow-hidden">
+      <div className="fs-card overflow-hidden">
         {loading ? (
           <LoadingState rows={5} />
         ) : error ? (
@@ -410,80 +418,108 @@ export default function InventoriClient({ user, initialStatus = "" }) {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-[#F7F9F5] border-b border-[#E4EAE2] text-xs font-semibold text-[#68756B]">
+              <table className="fs-table">
+                <thead>
                   <tr>
-                    <th className="px-5 py-3.5">ID Batch</th>
-                    <th className="px-5 py-3.5">Nama Produk</th>
-                    <th className="px-5 py-3.5 text-right">Jumlah Masuk</th>
-                    <th className="px-5 py-3.5 text-right">Stok Tersisa</th>
-                    <th className="px-5 py-3.5">Tanggal Masuk</th>
-                    <th className="px-5 py-3.5">Kedaluwarsa</th>
-                    <th className="px-5 py-3.5">Status Batch</th>
-                    <th className="px-5 py-3.5 text-right">Aksi</th>
+                    <th>ID Batch</th>
+                    <th>Nama Produk</th>
+                    <th>Masuk</th>
+                    <th>Sisa & Rasio</th>
+                    <th>Tanggal Masuk</th>
+                    <th>Kedaluwarsa</th>
+                    <th>Status Batch</th>
+                    <th>Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E4EAE2]">
-                  {items.map((b) => (
-                    <tr key={b.id_batch} className="hover:bg-[#F7F9F5]/60">
-                      <td className="px-5 py-3.5 font-semibold text-[#1F2D23]">
-                        #{b.id_batch}
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <p className="font-semibold text-[#1F2D23]">
-                          {b.nama_produk}
-                        </p>
-                        <p className="text-xs text-[#68756B]">
-                          {b.nama_kategori}
-                        </p>
-                      </td>
-                      <td className="px-5 py-3.5 text-right text-[#68756B]">
-                        {b.jumlah_masuk} {b.satuan}
-                      </td>
-                      <td className="px-5 py-3.5 text-right font-semibold text-[#1F2D23]">
-                        {b.stok_tersisa} {b.satuan}
-                      </td>
-                      <td className="px-5 py-3.5 text-[#68756B]">
-                        {formatTanggal(b.tanggal_masuk)}
-                      </td>
-                      <td className="px-5 py-3.5 font-medium text-[#1F2D23]">
-                        {formatTanggal(b.tanggal_kedaluwarsa)}
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <StatusBadge
-                          variant={
-                            b.status_batch === "aman"
-                              ? "batch_aman"
-                              : b.status_batch
-                          }
-                        />
-                      </td>
-                      <td className="px-5 py-3.5 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openAdjustModal(b)}
-                            title="Sesuaikan Stok Opname"
-                            aria-label={`Sesuaikan batch ${b.id_batch}`}
-                            className="rounded-lg border border-[#E4EAE2] p-1.5 text-[#68756B] hover:bg-[#F7F9F5] hover:text-[#1F2D23]"
-                          >
-                            <SlidersHorizontal className="h-4 w-4" />
-                          </button>
-                          {b.stok_tersisa > 0 && (
+                <tbody>
+                  {items.map((b) => {
+                    const ratio =
+                      b.jumlah_masuk > 0
+                        ? Math.round((b.stok_tersisa / b.jumlah_masuk) * 100)
+                        : 0;
+                    return (
+                      <tr key={b.id_batch}>
+                        <td className="fs-tabular font-semibold text-[#172B24] whitespace-nowrap">
+                          #{b.id_batch}
+                        </td>
+                        <td className="min-w-[180px] max-w-[260px]">
+                          <p className="truncate font-semibold text-[#172B24]">
+                            {b.nama_produk}
+                          </p>
+                          <p className="truncate text-xs text-[#718078]">
+                            {b.nama_kategori}
+                          </p>
+                        </td>
+                        <td className="fs-tabular text-[#718078] whitespace-nowrap">
+                          {b.jumlah_masuk} {b.satuan}
+                        </td>
+                        <td className="fs-tabular whitespace-nowrap">
+                          <span className="font-semibold text-[#172B24]">
+                            {b.stok_tersisa} {b.satuan}
+                          </span>
+                          <div className="mt-1 h-1.5 w-20 rounded-[3px] bg-[#F1F6F2] overflow-hidden">
+                            <div
+                              className={`h-full rounded-[3px] ${
+                                b.status_batch === "kedaluwarsa"
+                                  ? "bg-[#D84B45]"
+                                  : b.status_batch === "mendekati"
+                                  ? "bg-[#D98218]"
+                                  : "bg-[#159B68]"
+                              }`}
+                              style={{
+                                width: `${Math.min(100, Math.max(0, ratio))}%`,
+                              }}
+                            />
+                          </div>
+                        </td>
+                        <td className="fs-tabular text-[#718078] whitespace-nowrap">
+                          {formatTanggal(b.tanggal_masuk)}
+                        </td>
+                        <td className="fs-tabular font-medium text-[#172B24] whitespace-nowrap">
+                          {formatTanggal(b.tanggal_kedaluwarsa)}
+                        </td>
+                        <td className="whitespace-nowrap">
+                          <StatusBadge
+                            variant={
+                              b.status_batch === "aman"
+                                ? "batch_aman"
+                                : b.status_batch
+                            }
+                          />
+                        </td>
+                        <td className="whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
-                              onClick={() => setWriteOffTarget(b)}
-                              title="Musnahkan Sisa Stok"
-                              aria-label={`Musnahkan batch ${b.id_batch}`}
-                              className="rounded-lg border border-[#E4EAE2] p-1.5 text-[#D84B45] hover:bg-[#FDECEC]"
+                              onClick={() => openAdjustModal(b)}
+                              title="Sesuaikan Stok Opname"
+                              aria-label={`Sesuaikan batch ${b.id_batch}`}
+                              className="rounded-[6px] border border-[#E0EAE3] p-1.5 text-[#718078] hover:bg-[#F1F6F2] hover:text-[#172B24] transition-colors"
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <SlidersHorizontal
+                                className="h-4 w-4"
+                                strokeWidth={1.75}
+                              />
                             </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                            {b.stok_tersisa > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setWriteOffTarget(b)}
+                                title="Musnahkan Sisa Stok"
+                                aria-label={`Musnahkan batch ${b.id_batch}`}
+                                className="rounded-[6px] border border-[#E0EAE3] p-1.5 text-[#B9322D] hover:bg-[#FDECEC] transition-colors"
+                              >
+                                <Trash2
+                                  className="h-4 w-4"
+                                  strokeWidth={1.75}
+                                />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -506,17 +542,17 @@ export default function InventoriClient({ user, initialStatus = "" }) {
       >
         {adjustTarget && (
           <form onSubmit={handleAdjustSubmit} className="space-y-4">
-            <div className="rounded-[10px] bg-[#F7F9F5] p-3 text-xs text-[#68756B]">
-              <p className="font-semibold text-[#1F2D23]">
+            <div className="rounded-[8px] border border-[#E0EAE3] bg-[#F7FAF6] p-3.5 text-xs text-[#718078]">
+              <p className="font-semibold text-[#172B24]">
                 {adjustTarget.nama_produk}
               </p>
-              <p className="mt-0.5">
+              <p className="fs-tabular mt-0.5">
                 Stok saat ini: {adjustTarget.stok_tersisa} /{" "}
                 {adjustTarget.jumlah_masuk} {adjustTarget.satuan}
               </p>
             </div>
             <div>
-              <label className="block text-[13px] font-medium text-[#1F2D23]">
+              <label className="block text-[13px] font-semibold text-[#172B24]">
                 Stok Tersisa Baru ({adjustTarget.satuan}){" "}
                 <span className="text-[#D84B45]">*</span>
               </label>
@@ -528,11 +564,11 @@ export default function InventoriClient({ user, initialStatus = "" }) {
                 required
                 value={adjustStock}
                 onChange={(e) => setAdjustStock(e.target.value)}
-                className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+                className="fs-input fs-tabular mt-1.5 w-full px-3.5 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-[13px] font-medium text-[#1F2D23]">
+              <label className="block text-[13px] font-semibold text-[#172B24]">
                 Catatan Alasan
               </label>
               <textarea
@@ -540,14 +576,14 @@ export default function InventoriClient({ user, initialStatus = "" }) {
                 value={adjustNote}
                 onChange={(e) => setAdjustNote(e.target.value)}
                 placeholder="Contoh: Hasil stok opname fisik mingguan"
-                className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+                className="fs-input mt-1.5 w-full px-3.5 py-2 text-sm"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setAdjustTarget(null)}
-                className="rounded-[10px] border border-[#E4EAE2] bg-white px-4 py-2 text-sm font-semibold text-[#1F2D23] hover:bg-[#F7F9F5]"
+                className="fs-btn-secondary px-4 py-2 text-sm"
               >
                 Batal
               </button>
@@ -557,7 +593,7 @@ export default function InventoriClient({ user, initialStatus = "" }) {
                   adjusting ||
                   Number(adjustStock) === Number(adjustTarget.stok_tersisa)
                 }
-                className="rounded-[10px] bg-[#2F7D45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#256638] disabled:opacity-60"
+                className="fs-btn-primary px-4 py-2 text-sm"
               >
                 {adjusting ? "Menyimpan..." : "Simpan Penyesuaian"}
               </button>

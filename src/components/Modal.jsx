@@ -29,7 +29,7 @@ export default function Modal({
 
   return (
     <div
-      className={`fixed inset-0 ${zIndexClass} flex items-center justify-center bg-black/40 p-4 ${overlayClassName}`}
+      className={`fixed inset-0 ${zIndexClass} flex items-center justify-center bg-[#043629]/40 backdrop-blur-[2px] p-4 ${overlayClassName}`}
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -40,18 +40,20 @@ export default function Modal({
       }}
     >
       <div
-        className={`w-full ${maxWidthClass} rounded-[16px] border border-[#E4EAE2] bg-white p-6 shadow-md max-h-[90vh] overflow-y-auto ${cardClassName}`}
+        className={`fs-modal-enter w-full ${maxWidthClass} rounded-[12px] border border-[#E0EAE3] bg-white p-6 shadow-lg max-h-[90vh] overflow-y-auto ${cardClassName}`}
       >
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-[#1F2D23]">{title}</h2>
+        <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-[#E0EAE3]">
+          <h2 className="text-[17px] font-bold tracking-[-0.01em] text-[#172B24]">
+            {title}
+          </h2>
           <button
             type="button"
             onClick={onClose}
             disabled={preventClose}
             aria-label={`Tutup ${title}`}
-            className="no-print rounded-lg p-1 text-[#68756B] hover:bg-[#F7F9F5] hover:text-[#1F2D23] disabled:opacity-50"
+            className="no-print rounded-[6px] p-1.5 text-[#718078] hover:bg-[#F1F6F2] hover:text-[#172B24] transition-colors disabled:opacity-50"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" strokeWidth={1.75} />
           </button>
         </div>
         <div className="mt-4">{children}</div>

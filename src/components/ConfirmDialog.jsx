@@ -29,7 +29,7 @@ export default function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#043629]/40 backdrop-blur-[2px] p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
@@ -39,21 +39,18 @@ export default function ConfirmDialog({
         }
       }}
     >
-      <div className="w-full max-w-md rounded-[16px] border border-[#E4EAE2] bg-white p-6 shadow-md">
+      <div className="fs-modal-enter w-full max-w-md rounded-[12px] border border-[#E0EAE3] bg-white p-6 shadow-lg">
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
-                danger
-                  ? "bg-[#FDECEC] text-[#D84B45]"
-                  : "bg-[#EAF4E8] text-[#2F7D45]"
+          <div className="flex items-center gap-2.5">
+            <AlertTriangle
+              className={`h-5 w-5 shrink-0 ${
+                danger ? "text-[#B9322D]" : "text-[#087F5B]"
               }`}
-            >
-              <AlertTriangle className="h-5 w-5" />
-            </div>
+              strokeWidth={1.75}
+            />
             <h2
               id="confirm-dialog-title"
-              className="text-lg font-semibold text-[#1F2D23]"
+              className="text-[17px] font-bold tracking-[-0.01em] text-[#172B24]"
             >
               {title}
             </h2>
@@ -63,13 +60,13 @@ export default function ConfirmDialog({
             onClick={onCancel}
             disabled={loading}
             aria-label="Tutup dialog"
-            className="rounded-lg p-1 text-[#68756B] hover:bg-[#F7F9F5] hover:text-[#1F2D23]"
+            className="rounded-[6px] p-1.5 text-[#718078] hover:bg-[#F1F6F2] hover:text-[#172B24] transition-colors"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" strokeWidth={1.75} />
           </button>
         </div>
 
-        <p className="mt-3 text-sm leading-relaxed text-[#68756B]">
+        <p className="mt-3 text-sm leading-relaxed text-[#718078]">
           {message}
         </p>
 
@@ -78,7 +75,7 @@ export default function ConfirmDialog({
             type="button"
             onClick={onCancel}
             disabled={loading}
-            className="rounded-[10px] border border-[#E4EAE2] bg-white px-4 py-2 text-sm font-semibold text-[#1F2D23] hover:bg-[#F7F9F5] disabled:opacity-50"
+            className="fs-btn-secondary px-4 py-2 text-sm"
           >
             {cancelLabel}
           </button>
@@ -86,10 +83,10 @@ export default function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={loading}
-            className={`rounded-[10px] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 ${
+            className={`px-4 py-2 text-sm font-semibold text-white rounded-[8px] transition-colors disabled:opacity-60 ${
               danger
                 ? "bg-[#D84B45] hover:bg-[#B83934]"
-                : "bg-[#2F7D45] hover:bg-[#256638]"
+                : "fs-btn-primary"
             }`}
           >
             {loading ? "Memproses..." : confirmLabel}

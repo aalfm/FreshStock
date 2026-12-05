@@ -14,6 +14,7 @@ import AppShell from "./AppShell";
 import StatusBadge from "./StatusBadge";
 import ConfirmDialog from "./ConfirmDialog";
 import Modal from "./Modal";
+import CustomSelect from "./CustomSelect";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
 import { useToast } from "./ToastProvider";
 import { formatRupiah, formatTanggal, getBatchExpiryStatus } from "@/lib/format";
@@ -109,7 +110,9 @@ export default function ProdukClient({ user }) {
     setEditing(null);
     setForm({
       ...EMPTY_FORM,
-      id_kategori: categories[0]?.id_kategori ? String(categories[0].id_kategori) : "",
+      id_kategori: categories[0]?.id_kategori
+        ? String(categories[0].id_kategori)
+        : "",
     });
     setModalOpen(true);
   }
@@ -264,38 +267,42 @@ export default function ProdukClient({ user }) {
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#2F7D45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#256638]"
+          className="fs-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4" strokeWidth={1.75} />
           <span>Tambah Produk</span>
         </button>
       }
     >
       {/* Filter Bar */}
-      <div className="mb-4 flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#68756B]" />
+      <div className="mb-4 flex flex-wrap items-center gap-2.5">
+        <div className="relative w-full sm:flex-1 sm:max-w-sm">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#718078]"
+            strokeWidth={1.75}
+          />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari nama produk..."
-            className="w-full rounded-[10px] border border-[#E4EAE2] bg-white pl-10 pr-4 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+            className="fs-input fs-input-compact w-full pl-9 pr-3"
           />
         </div>
-        <select
+        <CustomSelect
+          size="compact"
           value={filterKategori}
-          onChange={(e) => setFilterKategori(e.target.value)}
-          aria-label="Filter kategori"
-          className="rounded-[10px] border border-[#E4EAE2] bg-white px-3.5 py-2 text-sm text-[#1F2D23] focus:border-[#2F7D45] focus:outline-none"
-        >
-          <option value="">Semua Kategori</option>
-          {categories.map((c) => (
-            <option key={c.id_kategori} value={c.id_kategori}>
-              {c.nama_kategori}
-            </option>
-          ))}
-        </select>
+          onChange={setFilterKategori}
+          ariaLabel="Filter kategori"
+          className="w-full sm:w-[200px] shrink-0"
+          options={[
+            { value: "", label: "Semua Kategori" },
+            ...categories.map((c) => ({
+              value: String(c.id_kategori),
+              label: c.nama_kategori,
+            })),
+          ]}
+        />
         {(search || filterKategori) && (
           <button
             type="button"
@@ -303,16 +310,16 @@ export default function ProdukClient({ user }) {
               setSearch("");
               setFilterKategori("");
             }}
-            className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-[#E4EAE2] bg-white px-3.5 py-2 text-xs font-semibold text-[#68756B] hover:bg-[#F7F9F5] hover:text-[#1F2D23]"
+            className="fs-btn-secondary inline-flex h-[36px] shrink-0 items-center justify-center gap-1.5 px-3 text-xs text-[#718078]"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
+            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
             Reset
           </button>
         )}
       </div>
 
       {/* Table */}
-      <div className="rounded-[14px] border border-[#E4EAE2] bg-white overflow-hidden">
+      <div className="fs-card overflow-hidden">
         {loading ? (
           <LoadingState rows={5} />
         ) : error ? (
@@ -328,9 +335,9 @@ export default function ProdukClient({ user }) {
                 <button
                   type="button"
                   onClick={openCreate}
-                  className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#2F7D45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#256638]"
+                  className="fs-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm"
                 >
-                  <Plus className="h-4 w-4" />
+                  <Plus className="h-4 w-4" strokeWidth={1.75} />
                   Tambah Produk
                 </button>
               }
@@ -338,56 +345,54 @@ export default function ProdukClient({ user }) {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-[#F7F9F5] border-b border-[#E4EAE2] text-xs font-semibold text-[#68756B]">
+            <table className="fs-table">
+              <thead>
                 <tr>
-                  <th className="px-5 py-3.5">Nama Produk</th>
-                  <th className="px-5 py-3.5">Kategori</th>
-                  <th className="px-5 py-3.5 text-right">Harga Jual</th>
-                  <th className="px-5 py-3.5">Satuan</th>
-                  <th className="px-5 py-3.5 text-right">Stok Layak Jual</th>
-                  <th className="px-5 py-3.5 text-right">Min.</th>
-                  <th className="px-5 py-3.5">Status Stok</th>
-                  <th className="px-5 py-3.5 text-right">Aksi</th>
+                  <th>Nama Produk</th>
+                  <th>Kategori</th>
+                  <th>Harga Jual</th>
+                  <th>Satuan</th>
+                  <th>Stok Layak Jual</th>
+                  <th>Min.</th>
+                  <th>Status Stok</th>
+                  <th>Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E4EAE2]">
+              <tbody>
                 {items.map((item) => {
                   const isOut = item.stok_tersedia <= 0;
                   const isLow = !isOut && item.stok_tersedia <= item.stok_minimum;
                   return (
                     <tr
                       key={item.id_produk}
-                      className={`hover:bg-[#F7F9F5]/60 ${
-                        !item.is_active ? "opacity-60" : ""
-                      }`}
+                      className={!item.is_active ? "opacity-60" : ""}
                     >
-                      <td className="px-5 py-3.5">
-                        <p className="font-semibold text-[#1F2D23]">
+                      <td className="min-w-[160px] max-w-[230px]">
+                        <p className="truncate font-semibold text-[#172B24]">
                           {item.nama_produk}
                         </p>
                         {item.deskripsi && (
-                          <p className="text-xs text-[#68756B] line-clamp-1">
+                          <p className="truncate text-xs text-[#718078]">
                             {item.deskripsi}
                           </p>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 text-[#68756B]">
+                      <td className="text-[#718078] whitespace-nowrap">
                         {item.nama_kategori}
                       </td>
-                      <td className="px-5 py-3.5 text-right font-semibold text-[#1F2D23]">
+                      <td className="fs-tabular font-semibold text-[#172B24] whitespace-nowrap">
                         {formatRupiah(item.harga_jual)}
                       </td>
-                      <td className="px-5 py-3.5 text-[#68756B]">
+                      <td className="text-[#718078] whitespace-nowrap">
                         {item.satuan}
                       </td>
-                      <td className="px-5 py-3.5 text-right font-semibold text-[#1F2D23]">
+                      <td className="fs-tabular font-semibold text-[#172B24] whitespace-nowrap">
                         {item.stok_tersedia}
                       </td>
-                      <td className="px-5 py-3.5 text-right text-[#68756B]">
+                      <td className="fs-tabular text-[#718078] whitespace-nowrap">
                         {item.stok_minimum}
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td className="whitespace-nowrap">
                         {!item.is_active ? (
                           <StatusBadge variant="nonaktif" />
                         ) : isOut ? (
@@ -398,25 +403,25 @@ export default function ProdukClient({ user }) {
                           <StatusBadge variant="aman" />
                         )}
                       </td>
-                      <td className="px-5 py-3.5 text-right">
+                      <td className="whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => openDetail(item.id_produk)}
                             title="Lihat Detail & Batch"
                             aria-label={`Detail ${item.nama_produk}`}
-                            className="rounded-lg border border-[#E4EAE2] p-1.5 text-[#68756B] hover:bg-[#F7F9F5] hover:text-[#1F2D23]"
+                            className="rounded-[6px] border border-[#E0EAE3] p-1.5 text-[#718078] hover:bg-[#F1F6F2] hover:text-[#172B24] transition-colors"
                           >
-                            <Eye className="h-4 w-4" />
+                            <Eye className="h-4 w-4" strokeWidth={1.75} />
                           </button>
                           <button
                             type="button"
                             onClick={() => openEdit(item)}
                             title="Edit Produk"
                             aria-label={`Edit ${item.nama_produk}`}
-                            className="rounded-lg border border-[#E4EAE2] p-1.5 text-[#68756B] hover:bg-[#F7F9F5] hover:text-[#1F2D23]"
+                            className="rounded-[6px] border border-[#E0EAE3] p-1.5 text-[#718078] hover:bg-[#F1F6F2] hover:text-[#172B24] transition-colors"
                           >
-                            <Pencil className="h-4 w-4" />
+                            <Pencil className="h-4 w-4" strokeWidth={1.75} />
                           </button>
                           <button
                             type="button"
@@ -431,18 +436,18 @@ export default function ProdukClient({ user }) {
                                 ? `Nonaktifkan ${item.nama_produk}`
                                 : `Aktifkan ${item.nama_produk}`
                             }
-                            className="rounded-lg border border-[#E4EAE2] p-1.5 text-[#68756B] hover:bg-[#F7F9F5] hover:text-[#2F7D45]"
+                            className="rounded-[6px] border border-[#E0EAE3] p-1.5 text-[#718078] hover:bg-[#DDF5E8]/70 hover:text-[#087F5B] transition-colors"
                           >
-                            <Power className="h-4 w-4" />
+                            <Power className="h-4 w-4" strokeWidth={1.75} />
                           </button>
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(item)}
                             title="Hapus Produk"
                             aria-label={`Hapus ${item.nama_produk}`}
-                            className="rounded-lg border border-[#E4EAE2] p-1.5 text-[#D84B45] hover:bg-[#FDECEC]"
+                            className="rounded-[6px] border border-[#E0EAE3] p-1.5 text-[#B9322D] hover:bg-[#FDECEC] transition-colors"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                           </button>
                         </div>
                       </td>
@@ -465,7 +470,7 @@ export default function ProdukClient({ user }) {
       >
         <form onSubmit={handleSave} className="space-y-4">
           <div>
-            <label className="block text-[13px] font-medium text-[#1F2D23]">
+            <label className="block text-[13px] font-semibold text-[#172B24]">
               Nama Produk <span className="text-[#D84B45]">*</span>
             </label>
             <input
@@ -477,34 +482,34 @@ export default function ProdukClient({ user }) {
                 setForm((f) => ({ ...f, nama_produk: e.target.value }))
               }
               placeholder="Contoh: Jus Jeruk Peras 250ml"
-              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+              className="fs-input mt-1.5 w-full px-3.5 py-2 text-sm"
             />
           </div>
 
           <div>
-            <label className="block text-[13px] font-medium text-[#1F2D23]">
+            <label className="block text-[13px] font-semibold text-[#172B24]">
               Kategori <span className="text-[#D84B45]">*</span>
             </label>
-            <select
+            <CustomSelect
               required
               value={form.id_kategori}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, id_kategori: e.target.value }))
-              }
-              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] bg-white px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-            >
-              <option value="">Pilih Kategori</option>
-              {categories.map((c) => (
-                <option key={c.id_kategori} value={c.id_kategori}>
-                  {c.nama_kategori}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setForm((f) => ({ ...f, id_kategori: val }))}
+              ariaLabel="Pilih Kategori"
+              placeholder="Pilih Kategori"
+              className="mt-1.5 w-full"
+              options={[
+                { value: "", label: "Pilih Kategori" },
+                ...categories.map((c) => ({
+                  value: String(c.id_kategori),
+                  label: c.nama_kategori,
+                })),
+              ]}
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-[13px] font-medium text-[#1F2D23]">
+              <label className="block text-[13px] font-semibold text-[#172B24]">
                 Harga Jual (Rp) <span className="text-[#D84B45]">*</span>
               </label>
               <input
@@ -516,11 +521,11 @@ export default function ProdukClient({ user }) {
                 onChange={(e) =>
                   setForm((f) => ({ ...f, harga_jual: e.target.value }))
                 }
-                className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+                className="fs-input fs-tabular mt-1.5 w-full px-3.5 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-[13px] font-medium text-[#1F2D23]">
+              <label className="block text-[13px] font-semibold text-[#172B24]">
                 Satuan <span className="text-[#D84B45]">*</span>
               </label>
               <input
@@ -532,11 +537,11 @@ export default function ProdukClient({ user }) {
                   setForm((f) => ({ ...f, satuan: e.target.value }))
                 }
                 placeholder="pcs / botol / kg"
-                className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+                className="fs-input mt-1.5 w-full px-3.5 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-[13px] font-medium text-[#1F2D23]">
+              <label className="block text-[13px] font-semibold text-[#172B24]">
                 Stok Minimum <span className="text-[#D84B45]">*</span>
               </label>
               <input
@@ -548,13 +553,13 @@ export default function ProdukClient({ user }) {
                 onChange={(e) =>
                   setForm((f) => ({ ...f, stok_minimum: e.target.value }))
                 }
-                className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+                className="fs-input fs-tabular mt-1.5 w-full px-3.5 py-2 text-sm"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-[13px] font-medium text-[#1F2D23]">
+            <label className="block text-[13px] font-semibold text-[#172B24]">
               Deskripsi
             </label>
             <textarea
@@ -564,7 +569,7 @@ export default function ProdukClient({ user }) {
                 setForm((f) => ({ ...f, deskripsi: e.target.value }))
               }
               placeholder="Keterangan produk (opsional)"
-              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+              className="fs-input mt-1.5 w-full px-3.5 py-2 text-sm"
             />
           </div>
 
@@ -572,14 +577,14 @@ export default function ProdukClient({ user }) {
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="rounded-[10px] border border-[#E4EAE2] bg-white px-4 py-2 text-sm font-semibold text-[#1F2D23] hover:bg-[#F7F9F5]"
+              className="fs-btn-secondary px-4 py-2 text-sm"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-[10px] bg-[#2F7D45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#256638] disabled:opacity-60"
+              className="fs-btn-primary px-4 py-2 text-sm"
             >
               {saving ? "Menyimpan..." : "Simpan"}
             </button>
@@ -598,77 +603,77 @@ export default function ProdukClient({ user }) {
           <LoadingState rows={3} />
         ) : detailData ? (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-[12px] bg-[#F7F9F5] p-4 text-sm">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-[8px] border border-[#E0EAE3] bg-[#F7FAF6] p-4 text-sm">
               <div>
-                <p className="text-xs text-[#68756B]">Nama Produk</p>
-                <p className="font-semibold text-[#1F2D23]">
+                <p className="text-xs text-[#718078]">Nama Produk</p>
+                <p className="font-semibold text-[#172B24]">
                   {detailData.nama_produk}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#68756B]">Kategori</p>
-                <p className="font-semibold text-[#1F2D23]">
+                <p className="text-xs text-[#718078]">Kategori</p>
+                <p className="font-semibold text-[#172B24]">
                   {detailData.nama_kategori}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#68756B]">Harga Jual</p>
-                <p className="font-semibold text-[#1F2D23]">
+                <p className="text-xs text-[#718078]">Harga Jual</p>
+                <p className="fs-tabular font-semibold text-[#172B24]">
                   {formatRupiah(detailData.harga_jual)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#68756B]">Stok Layak Jual</p>
-                <p className="font-semibold text-[#2F7D45]">
+                <p className="text-xs text-[#718078]">Stok Layak Jual</p>
+                <p className="fs-tabular font-semibold text-[#087F5B]">
                   {detailData.stok_tersedia} {detailData.satuan}
                 </p>
               </div>
             </div>
 
             <div>
-              <h3 className="text-sm font-semibold text-[#1F2D23] mb-2">
+              <h3 className="text-sm font-semibold text-[#172B24] mb-2">
                 Daftar Batch Stok (Urutan FEFO)
               </h3>
               {!detailData.batches || detailData.batches.length === 0 ? (
-                <p className="text-sm text-[#68756B]">
+                <p className="text-sm text-[#718078]">
                   Belum ada stok masuk untuk produk ini.
                 </p>
               ) : (
-                <div className="overflow-x-auto rounded-[10px] border border-[#E4EAE2]">
-                  <table className="w-full text-left text-xs sm:text-sm">
-                    <thead className="bg-[#F7F9F5] border-b border-[#E4EAE2] text-[#68756B]">
+                <div className="overflow-x-auto rounded-[8px] border border-[#E0EAE3]">
+                  <table className="fs-table-compact">
+                    <thead>
                       <tr>
-                        <th className="px-3.5 py-2.5">Batch</th>
-                        <th className="px-3.5 py-2.5 text-right">Masuk</th>
-                        <th className="px-3.5 py-2.5 text-right">Sisa</th>
-                        <th className="px-3.5 py-2.5">Tgl Masuk</th>
-                        <th className="px-3.5 py-2.5">Kedaluwarsa</th>
-                        <th className="px-3.5 py-2.5">Status</th>
+                        <th>Batch</th>
+                        <th>Masuk</th>
+                        <th>Sisa</th>
+                        <th>Tgl Masuk</th>
+                        <th>Kedaluwarsa</th>
+                        <th>Status</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E4EAE2]">
+                    <tbody>
                       {detailData.batches.map((b) => {
                         const statusCode =
                           b.status_batch ||
                           getBatchExpiryStatus(b.tanggal_kedaluwarsa).code;
                         return (
                           <tr key={b.id_batch}>
-                            <td className="px-3.5 py-2.5 font-medium">
+                            <td className="fs-tabular font-semibold text-[#172B24] whitespace-nowrap">
                               #{b.id_batch}
                             </td>
-                            <td className="px-3.5 py-2.5 text-right">
+                            <td className="fs-tabular text-[#718078] whitespace-nowrap">
                               {b.jumlah_masuk}
                             </td>
-                            <td className="px-3.5 py-2.5 text-right font-semibold">
+                            <td className="fs-tabular font-semibold text-[#172B24] whitespace-nowrap">
                               {b.stok_tersisa}
                             </td>
-                            <td className="px-3.5 py-2.5 text-[#68756B]">
+                            <td className="fs-tabular text-[#718078] whitespace-nowrap">
                               {formatTanggal(b.tanggal_masuk)}
                             </td>
-                            <td className="px-3.5 py-2.5 text-[#1F2D23]">
+                            <td className="fs-tabular text-[#172B24] whitespace-nowrap">
                               {formatTanggal(b.tanggal_kedaluwarsa)}
                             </td>
-                            <td className="px-3.5 py-2.5">
+                            <td className="whitespace-nowrap">
                               <StatusBadge
                                 variant={
                                   statusCode === "aman"

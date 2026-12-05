@@ -6,8 +6,21 @@ import {
   formatTanggal,
   getBatchExpiryStatus,
   getLocalDateString,
+  getPublicAvailabilityStatus,
   isValidIsoDate,
 } from "../src/lib/format.js";
+import {
+  sanitizePublicProduct,
+  validatePublicCatalogParams,
+} from "../src/lib/publicCatalogCore.js";
+import {
+  buildCalendarDays,
+  isDateDisabled,
+} from "../src/lib/calendarCore.js";
+import {
+  filterSelectOptions,
+  findTypeaheadMatchIndex,
+} from "../src/lib/selectCore.js";
 import {
   createSessionToken,
   hashPassword,
@@ -329,4 +342,117 @@ test("executeCancelTransaction & executeBatchStockAdjustment", async () => {
     executeCancelTransaction(mockRunInTx, "99999999999999999999", 1),
     (err) => err instanceof BusinessError && err.status === 400
   );
+});
+
+test("publicCatalog helpers: availability status, filter validation, and data sanitization", () => {
+  assert.deepEqual(getPublicAvailabilityStatus(0, 10), {
+    code: "habis",
+    label: "Stok Habis",
+  });
+  assert.deepEqual(getPublicAvailabilityStatus(-2, 10), {
+    code: "habis",
+    label: "Stok Habis",
+  });
+  assert.deepEqual(getPublicAvailabilityStatus(10, 10), {
+    code: "terbatas",
+    label: "Stok Terbatas",
+  });
+  assert.deepEqual(getPublicAvailabilityStatus(6, 10), {
+    code: "terbatas",
+    label: "Stok Terbatas",
+  });
+  assert.deepEqual(getPublicAvailabilityStatus(11, 10), {
+    code: "tersedia",
+    label: "Tersedia",
+  });
+
+  const valid = validatePublicCatalogParams({
+    search: "  jeruk ",
+    kategori: "1",
+    ketersediaan: "terbatas",
+    min_harga: "10000",
+    max_harga: "25000",
+    sort: "harga_asc",
+  });
+  assert.equal(valid.error, null);
+  assert.deepEqual(valid.filters, {
+    search: "jeruk",
+    idKategori: 1,
+    ketersediaan: "terbatas",
+    minHarga: 10000,
+    maxHarga: 25000,
+    sort: "harga_asc",
+  });
+
+  assert.ok(validatePublicCatalogParams({ kategori: "abc" }).error);
+  assert.ok(validatePublicCatalogParams({ ketersediaan: "invalid" }).error);
+  assert.ok(validatePublicCatalogParams({ min_harga: "-500" }).error);
+  assert.ok(
+    validatePublicCatalogParams({ min_harga: "25000", max_harga: "10000" }).error
+  );
+
+  const sanitized = sanitizePublicProduct({
+    id_produk: 2,
+    id_kategori: 1,
+    nama_kategori: "Minuman Segar",
+    nama_produk: "Kopi Susu Gula Aren 250ml",
+    deskripsi: "Espresso & gula aren",
+    harga_jual: "18000.00",
+    satuan: "botol",
+    stok_minimum: 10,
+    stok_tersedia: 6,
+    stok_kedaluwarsa: 2,
+    harga_beli: 9000,
+    batches: [{ id_batch: 99 }],
+  });
+
+  assert.equal(sanitized.id_produk, 2);
+  assert.equal(sanitized.harga_jual, 18000);
+  assert.equal(sanitized.availability_status, "terbatas");
+  assert.equal(sanitized.availability_label, "Stok Terbatas");
+  assert.equal("stok_tersedia" in sanitized, false);
+  assert.equal("stok_minimum" in sanitized, false);
+  assert.equal("stok_kedaluwarsa" in sanitized, false);
+  assert.equal("harga_beli" in sanitized, false);
+  assert.equal("batches" in sanitized, false);
+});
+
+test("calendarCore helpers: Monday-first calendar grid and min/max bounds", () => {
+  const days = buildCalendarDays(2026, 11); // Desember 2026
+  assert.ok(days.length === 35 || days.length === 42);
+  const firstInMonth = days.find((d) => d.inMonth);
+  assert.equal(firstInMonth.dateStr, "2026-12-01");
+  // 1 Des 2026 adalah Selasa (indeks 1 setelah Senin=0)
+  assert.equal(days[1].dateStr, "2026-12-01");
+  assert.equal(days[0].inMonth, false);
+  const inMonthCount = days.filter((d) => d.inMonth).length;
+  assert.equal(inMonthCount, 31);
+
+  assert.equal(isDateDisabled("2026-12-04", "2026-12-05", ""), true);
+  assert.equal(isDateDisabled("2026-12-05", "2026-12-05", ""), false);
+  assert.equal(isDateDisabled("2026-12-10", "2026-12-05", "2026-12-09"), true);
+  assert.equal(isDateDisabled("2026-12-09", "2026-12-05", "2026-12-09"), false);
+});
+
+test("selectCore helpers: searchable option filtering and keyboard typeahead skipping disabled", () => {
+  const opts = [
+    { value: "", label: "Semua Kategori" },
+    { value: "1", label: "Minuman Segar" },
+    { value: "2", label: "Makanan Ringan", disabled: true },
+    { value: "3", label: "Roti & Kue" },
+  ];
+
+  assert.equal(filterSelectOptions(opts, "").length, 4);
+  assert.deepEqual(
+    filterSelectOptions(opts, "roti").map((o) => o.value),
+    ["3"]
+  );
+  assert.equal(filterSelectOptions(opts, "tidak-ada").length, 0);
+
+  // 'M' melompati 'Makanan Ringan' jika tidak disabled vs jika disabled:
+  assert.equal(findTypeaheadMatchIndex(opts, "m", 0), 1);
+  // Dari indeks 1 ('Minuman Segar'), ketik 'm' lagi -> melewati 'Makanan Ringan' (disabled) dan kembali ke 1
+  assert.equal(findTypeaheadMatchIndex(opts, "m", 1), 1);
+  assert.equal(findTypeaheadMatchIndex(opts, "r", 0), 3);
+  assert.equal(findTypeaheadMatchIndex(opts, "z", 0), -1);
 });

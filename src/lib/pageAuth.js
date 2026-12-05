@@ -18,7 +18,7 @@ export async function requirePageAuth(allowedRoles) {
     if (session.peran === "kasir") {
       redirect("/pos");
     }
-    redirect("/");
+    redirect("/dashboard");
   }
   return session;
 }

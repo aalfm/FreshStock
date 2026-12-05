@@ -1,14 +1,26 @@
 import { NextResponse } from "next/server";
 import { COOKIE_NAME, verifySessionToken } from "@/lib/authCrypto";
 
-const KASIR_ALLOWED_PREFIXES = ["/pos", "/transaksi"];
+const KASIR_ALLOWED_PREFIXES = ["/pos", "/transaksi", "/riwayat-transaksi"];
+const PUBLIC_EXACT_ROUTES = new Set(["/", "/tentang-kami"]);
+const PUBLIC_PREFIX_ROUTES = ["/katalog", "/produk/"];
+const PUBLIC_API_PREFIXES = ["/api/auth", "/api/public"];
 
 function getDefaultHome(peran) {
-  return peran === "kasir" ? "/pos" : "/";
+  return peran === "kasir" ? "/pos" : "/dashboard";
 }
 
 function isPathMatch(pathname, prefix) {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
+function isPublicPageRoute(pathname) {
+  if (PUBLIC_EXACT_ROUTES.has(pathname)) return true;
+  return PUBLIC_PREFIX_ROUTES.some((prefix) =>
+    prefix.endsWith("/")
+      ? pathname.startsWith(prefix) && pathname.length > prefix.length
+      : isPathMatch(pathname, prefix)
+  );
 }
 
 export function proxy(request) {
@@ -16,8 +28,8 @@ export function proxy(request) {
   const token = request.cookies.get(COOKIE_NAME)?.value;
   const session = verifySessionToken(token);
 
-  // Izinkan endpoint autentikasi tanpa sesi
-  if (isPathMatch(pathname, "/api/auth")) {
+  // Endpoint publik & autentikasi diizinkan tanpa sesi
+  if (PUBLIC_API_PREFIXES.some((prefix) => isPathMatch(pathname, prefix))) {
     return NextResponse.next();
   }
 
@@ -31,7 +43,7 @@ export function proxy(request) {
     return NextResponse.next();
   }
 
-  // Proteksi API lainnya
+  // Proteksi seluruh API internal
   if (isPathMatch(pathname, "/api")) {
     if (!session) {
       return NextResponse.json(
@@ -42,7 +54,12 @@ export function proxy(request) {
     return NextResponse.next();
   }
 
-  // Proteksi halaman aplikasi
+  // Rute website publik dapat diakses Guest, Kasir, dan Admin tanpa login
+  if (isPublicPageRoute(pathname)) {
+    return NextResponse.next();
+  }
+
+  // Proteksi seluruh halaman manajemen internal
   if (!session) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
@@ -54,8 +71,12 @@ export function proxy(request) {
     if (!allowed) {
       return NextResponse.redirect(new URL("/pos", request.url));
     }
-  } else if (session.peran === "admin" && isPathMatch(pathname, "/pos")) {
-    return NextResponse.redirect(new URL("/", request.url));
+  } else if (session.peran === "admin") {
+    if (isPathMatch(pathname, "/pos")) {
+      return NextResponse.redirect(new URL("/dashboard", request.url));
+    }
+  } else {
+    return NextResponse.redirect(new URL("/login", request.url));
   }
 
   return NextResponse.next();

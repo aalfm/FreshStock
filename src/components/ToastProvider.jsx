@@ -25,23 +25,23 @@ export function useToast() {
 
 const STYLES = {
   success: {
-    container: "bg-[#FFFFFF] border-[#27834A] text-[#1F2D23]",
-    icon: "text-[#27834A]",
+    container: "bg-white border-[#B2E6CE] border-l-[#159B68] text-[#172B24]",
+    icon: "text-[#087F5B]",
     Icon: CheckCircle2,
   },
   error: {
-    container: "bg-[#FFFFFF] border-[#D84B45] text-[#1F2D23]",
-    icon: "text-[#D84B45]",
+    container: "bg-white border-[#F6C1BF] border-l-[#D84B45] text-[#172B24]",
+    icon: "text-[#B9322D]",
     Icon: AlertCircle,
   },
   warning: {
-    container: "bg-[#FFFFFF] border-[#D99122] text-[#1F2D23]",
-    icon: "text-[#D99122]",
+    container: "bg-white border-[#F3D7A0] border-l-[#D98218] text-[#172B24]",
+    icon: "text-[#9A5B0C]",
     Icon: AlertTriangle,
   },
   info: {
-    container: "bg-[#FFFFFF] border-[#3D7DB8] text-[#1F2D23]",
-    icon: "text-[#3D7DB8]",
+    container: "bg-white border-[#BCDCF0] border-l-[#15618A] text-[#172B24]",
+    icon: "text-[#15618A]",
     Icon: Info,
   },
 };
@@ -59,36 +59,33 @@ export default function ToastProvider({ children }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const showToast = useCallback(
-    (message, type = "info") => {
-      const safeMessage = String(message || "").trim();
-      if (!safeMessage) return;
+  const showToast = useCallback((message, type = "info") => {
+    const safeMessage = String(message || "").trim();
+    if (!safeMessage) return;
 
-      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setToasts((prev) => {
-        const next = [...prev, { id, message: safeMessage, type }];
-        if (next.length > MAX_TOASTS) {
-          const removed = next.slice(0, next.length - MAX_TOASTS);
-          for (const item of removed) {
-            const oldTimer = timersRef.current.get(item.id);
-            if (oldTimer) {
-              clearTimeout(oldTimer);
-              timersRef.current.delete(item.id);
-            }
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setToasts((prev) => {
+      const next = [...prev, { id, message: safeMessage, type }];
+      if (next.length > MAX_TOASTS) {
+        const removed = next.slice(0, next.length - MAX_TOASTS);
+        for (const item of removed) {
+          const oldTimer = timersRef.current.get(item.id);
+          if (oldTimer) {
+            clearTimeout(oldTimer);
+            timersRef.current.delete(item.id);
           }
-          return next.slice(-MAX_TOASTS);
         }
-        return next;
-      });
+        return next.slice(-MAX_TOASTS);
+      }
+      return next;
+    });
 
-      const timer = setTimeout(() => {
-        timersRef.current.delete(id);
-        setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, TOAST_DURATION_MS);
-      timersRef.current.set(id, timer);
-    },
-    []
-  );
+    const timer = setTimeout(() => {
+      timersRef.current.delete(id);
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, TOAST_DURATION_MS);
+    timersRef.current.set(id, timer);
+  }, []);
 
   useEffect(() => {
     const timers = timersRef.current;
@@ -116,9 +113,12 @@ export default function ToastProvider({ children }) {
             <div
               key={t.id}
               role="status"
-              className={`pointer-events-auto flex items-start gap-3 rounded-[12px] border border-l-4 px-4 py-3 shadow-sm ${cfg.container}`}
+              className={`fs-modal-enter pointer-events-auto flex items-start gap-3 rounded-[8px] border border-l-4 px-4 py-3 shadow-md ${cfg.container}`}
             >
-              <IconComp className={`w-5 h-5 shrink-0 mt-0.5 ${cfg.icon}`} />
+              <IconComp
+                className={`w-4 h-4 shrink-0 mt-0.5 ${cfg.icon}`}
+                strokeWidth={1.75}
+              />
               <p className="text-sm font-medium flex-1 leading-snug">
                 {t.message}
               </p>
@@ -126,9 +126,9 @@ export default function ToastProvider({ children }) {
                 type="button"
                 onClick={() => dismiss(t.id)}
                 aria-label="Tutup notifikasi"
-                className="text-[#68756B] hover:text-[#1F2D23] p-0.5 rounded"
+                className="text-[#718078] hover:text-[#172B24] p-0.5 rounded transition-colors"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" strokeWidth={1.75} />
               </button>
             </div>
           );

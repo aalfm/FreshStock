@@ -6,6 +6,7 @@ import AppShell from "./AppShell";
 import StatusBadge from "./StatusBadge";
 import ConfirmDialog from "./ConfirmDialog";
 import Modal from "./Modal";
+import CustomSelect from "./CustomSelect";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
 import { useToast } from "./ToastProvider";
 import { formatTanggalWaktu } from "@/lib/format";
@@ -158,14 +159,14 @@ export default function PenggunaClient({ user }) {
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#2F7D45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#256638]"
+          className="fs-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4" strokeWidth={1.75} />
           <span>Tambah Pengguna</span>
         </button>
       }
     >
-      <div className="rounded-[14px] border border-[#E4EAE2] bg-white overflow-hidden">
+      <div className="fs-card overflow-hidden">
         {loading ? (
           <LoadingState rows={4} />
         ) : error ? (
@@ -181,60 +182,58 @@ export default function PenggunaClient({ user }) {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-[#F7F9F5] border-b border-[#E4EAE2] text-xs font-semibold text-[#68756B]">
+            <table className="fs-table">
+              <thead>
                 <tr>
-                  <th className="px-5 py-3.5">Nama Lengkap</th>
-                  <th className="px-5 py-3.5">Username</th>
-                  <th className="px-5 py-3.5">Peran</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5">Dibuat</th>
-                  <th className="px-5 py-3.5 text-right">Aksi</th>
+                  <th>Nama Lengkap</th>
+                  <th>Username</th>
+                  <th>Peran</th>
+                  <th>Status</th>
+                  <th>Dibuat</th>
+                  <th>Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E4EAE2]">
+              <tbody>
                 {items.map((item) => {
                   const isSelf =
                     Number(item.id_pengguna) === Number(user.id_pengguna);
                   return (
                     <tr
                       key={item.id_pengguna}
-                      className={`hover:bg-[#F7F9F5]/60 ${
-                        !item.is_active ? "opacity-60" : ""
-                      }`}
+                      className={!item.is_active ? "opacity-60" : ""}
                     >
-                      <td className="px-5 py-3.5 font-semibold text-[#1F2D23]">
-                        {item.nama_lengkap}{" "}
+                      <td className="font-semibold text-[#172B24] whitespace-nowrap">
+                        {item.nama_lengkap}
                         {isSelf && (
-                          <span className="ml-1 rounded-full bg-[#EAF4E8] px-2 py-0.5 text-[10px] font-semibold text-[#2F7D45]">
+                          <span className="ml-2 rounded-[5px] bg-[#DDF5E8] border border-[#B2E6CE] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#087F5B]">
                             Anda
                           </span>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 font-mono text-xs text-[#68756B]">
+                      <td className="font-mono text-xs text-[#718078] whitespace-nowrap">
                         {item.username}
                       </td>
-                      <td className="px-5 py-3.5 capitalize text-[#1F2D23]">
+                      <td className="text-[#172B24] whitespace-nowrap">
                         {item.peran === "admin" ? "Pemilik / Admin" : "Kasir"}
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td className="whitespace-nowrap">
                         <StatusBadge
                           variant={item.is_active ? "aktif" : "nonaktif"}
                         />
                       </td>
-                      <td className="px-5 py-3.5 text-xs text-[#68756B]">
+                      <td className="fs-tabular text-xs text-[#718078] whitespace-nowrap">
                         {formatTanggalWaktu(item.created_at)}
                       </td>
-                      <td className="px-5 py-3.5 text-right">
+                      <td className="whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => openEdit(item)}
                             title="Edit / Reset Password"
                             aria-label={`Edit ${item.username}`}
-                            className="rounded-lg border border-[#E4EAE2] p-1.5 text-[#68756B] hover:bg-[#F7F9F5] hover:text-[#1F2D23]"
+                            className="rounded-[6px] border border-[#E0EAE3] p-1.5 text-[#718078] hover:bg-[#F1F6F2] hover:text-[#172B24] transition-colors"
                           >
-                            <Pencil className="h-4 w-4" />
+                            <Pencil className="h-4 w-4" strokeWidth={1.75} />
                           </button>
                           {!isSelf && (
                             <button
@@ -250,9 +249,9 @@ export default function PenggunaClient({ user }) {
                                   ? `Nonaktifkan ${item.username}`
                                   : `Aktifkan ${item.username}`
                               }
-                              className="rounded-lg border border-[#E4EAE2] p-1.5 text-[#68756B] hover:bg-[#F7F9F5] hover:text-[#2F7D45]"
+                              className="rounded-[6px] border border-[#E0EAE3] p-1.5 text-[#718078] hover:bg-[#DDF5E8]/70 hover:text-[#087F5B] transition-colors"
                             >
-                              <Power className="h-4 w-4" />
+                              <Power className="h-4 w-4" strokeWidth={1.75} />
                             </button>
                           )}
                         </div>
@@ -268,7 +267,9 @@ export default function PenggunaClient({ user }) {
 
       <Modal
         open={modalOpen}
-        title={editing ? `Edit Pengguna (${editing.username})` : "Tambah Pengguna"}
+        title={
+          editing ? `Edit Pengguna (${editing.username})` : "Tambah Pengguna"
+        }
         onClose={() => setModalOpen(false)}
         maxWidthClass="max-w-md"
         preventClose={saving}
@@ -276,7 +277,7 @@ export default function PenggunaClient({ user }) {
         <form onSubmit={handleSave} className="space-y-4">
           {!editing && (
             <div>
-              <label className="block text-[13px] font-medium text-[#1F2D23]">
+              <label className="block text-[13px] font-semibold text-[#172B24]">
                 Username <span className="text-[#D84B45]">*</span>
               </label>
               <input
@@ -287,12 +288,12 @@ export default function PenggunaClient({ user }) {
                 value={username}
                 onChange={(e) => setUsername(e.target.value.toLowerCase())}
                 placeholder="Contoh: kasir2"
-                className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+                className="fs-input mt-1.5 w-full px-3.5 py-2 text-sm"
               />
             </div>
           )}
           <div>
-            <label className="block text-[13px] font-medium text-[#1F2D23]">
+            <label className="block text-[13px] font-semibold text-[#172B24]">
               Nama Lengkap <span className="text-[#D84B45]">*</span>
             </label>
             <input
@@ -302,28 +303,31 @@ export default function PenggunaClient({ user }) {
               value={namaLengkap}
               onChange={(e) => setNamaLengkap(e.target.value)}
               placeholder="Contoh: Andi Pratama (Kasir)"
-              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+              className="fs-input mt-1.5 w-full px-3.5 py-2 text-sm"
             />
           </div>
           <div>
-            <label className="block text-[13px] font-medium text-[#1F2D23]">
+            <label className="block text-[13px] font-semibold text-[#172B24]">
               Peran <span className="text-[#D84B45]">*</span>
             </label>
-            <select
+            <CustomSelect
+              required
               value={peran}
-              onChange={(e) => setPeran(e.target.value)}
+              onChange={setPeran}
+              ariaLabel="Pilih peran pengguna"
               disabled={
-                editing &&
+                Boolean(editing) &&
                 Number(editing.id_pengguna) === Number(user.id_pengguna)
               }
-              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] bg-white px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none disabled:opacity-60"
-            >
-              <option value="kasir">Kasir</option>
-              <option value="admin">Pemilik / Admin</option>
-            </select>
+              className="mt-1.5 w-full"
+              options={[
+                { value: "kasir", label: "Kasir" },
+                { value: "admin", label: "Pemilik / Admin" },
+              ]}
+            />
           </div>
           <div>
-            <label className="block text-[13px] font-medium text-[#1F2D23]">
+            <label className="block text-[13px] font-semibold text-[#172B24]">
               {editing ? "Password Baru (opsional)" : "Password"}{" "}
               {!editing && <span className="text-[#D84B45]">*</span>}
             </label>
@@ -338,21 +342,21 @@ export default function PenggunaClient({ user }) {
                   ? "Kosongkan jika tidak ingin mengubah password"
                   : "Minimal 6 karakter"
               }
-              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+              className="fs-input mt-1.5 w-full px-3.5 py-2 text-sm"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="rounded-[10px] border border-[#E4EAE2] bg-white px-4 py-2 text-sm font-semibold text-[#1F2D23] hover:bg-[#F7F9F5]"
+              className="fs-btn-secondary px-4 py-2 text-sm"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-[10px] bg-[#2F7D45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#256638] disabled:opacity-60"
+              className="fs-btn-primary px-4 py-2 text-sm"
             >
               {saving ? "Menyimpan..." : "Simpan"}
             </button>
@@ -362,9 +366,7 @@ export default function PenggunaClient({ user }) {
 
       <ConfirmDialog
         open={Boolean(toggleTarget)}
-        title={
-          toggleTarget?.is_active ? "Nonaktifkan Akun" : "Aktifkan Akun"
-        }
+        title={toggleTarget?.is_active ? "Nonaktifkan Akun" : "Aktifkan Akun"}
         message={
           toggleTarget?.is_active
             ? `Nonaktifkan akun "${toggleTarget?.nama_lengkap}" (${toggleTarget?.username})? Pengguna ini tidak akan dapat mengakses sistem lagi.`

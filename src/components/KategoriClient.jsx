@@ -123,14 +123,14 @@ export default function KategoriClient({ user }) {
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#2F7D45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#256638]"
+          className="fs-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4" strokeWidth={1.75} />
           <span>Tambah Kategori</span>
         </button>
       }
     >
-      <div className="rounded-[14px] border border-[#E4EAE2] bg-white overflow-hidden">
+      <div className="fs-card overflow-hidden">
         {loading ? (
           <LoadingState rows={4} />
         ) : error ? (
@@ -146,9 +146,9 @@ export default function KategoriClient({ user }) {
                 <button
                   type="button"
                   onClick={openCreate}
-                  className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#2F7D45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#256638]"
+                  className="fs-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm"
                 >
-                  <Plus className="h-4 w-4" />
+                  <Plus className="h-4 w-4" strokeWidth={1.75} />
                   Tambah Kategori
                 </button>
               }
@@ -156,44 +156,44 @@ export default function KategoriClient({ user }) {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-[#F7F9F5] border-b border-[#E4EAE2] text-xs font-semibold text-[#68756B]">
+            <table className="fs-table">
+              <thead>
                 <tr>
-                  <th className="px-5 py-3.5">Nama Kategori</th>
-                  <th className="px-5 py-3.5">Deskripsi</th>
-                  <th className="px-5 py-3.5 text-right">Jumlah Produk</th>
-                  <th className="px-5 py-3.5 text-right">Aksi</th>
+                  <th>Nama Kategori</th>
+                  <th>Deskripsi</th>
+                  <th>Jumlah Produk</th>
+                  <th>Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E4EAE2]">
+              <tbody>
                 {items.map((item) => (
-                  <tr key={item.id_kategori} className="hover:bg-[#F7F9F5]/60">
-                    <td className="px-5 py-3.5 font-semibold text-[#1F2D23]">
+                  <tr key={item.id_kategori}>
+                    <td className="font-semibold text-[#172B24] whitespace-nowrap">
                       {item.nama_kategori}
                     </td>
-                    <td className="px-5 py-3.5 text-[#68756B]">
+                    <td className="text-[#718078] max-w-[360px] truncate">
                       {item.deskripsi || "-"}
                     </td>
-                    <td className="px-5 py-3.5 text-right font-medium text-[#1F2D23]">
+                    <td className="fs-tabular font-semibold text-[#172B24] whitespace-nowrap">
                       {item.jumlah_produk}
                     </td>
-                    <td className="px-5 py-3.5 text-right">
+                    <td className="whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => openEdit(item)}
                           aria-label={`Edit ${item.nama_kategori}`}
-                          className="rounded-lg border border-[#E4EAE2] p-1.5 text-[#68756B] hover:bg-[#F7F9F5] hover:text-[#1F2D23]"
+                          className="rounded-[6px] border border-[#E0EAE3] p-1.5 text-[#718078] hover:bg-[#F1F6F2] hover:text-[#172B24] transition-colors"
                         >
-                          <Pencil className="h-4 w-4" />
+                          <Pencil className="h-4 w-4" strokeWidth={1.75} />
                         </button>
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(item)}
                           aria-label={`Hapus ${item.nama_kategori}`}
-                          className="rounded-lg border border-[#E4EAE2] p-1.5 text-[#D84B45] hover:bg-[#FDECEC]"
+                          className="rounded-[6px] border border-[#E0EAE3] p-1.5 text-[#B9322D] hover:bg-[#FDECEC] transition-colors"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                         </button>
                       </div>
                     </td>
@@ -215,7 +215,7 @@ export default function KategoriClient({ user }) {
       >
         <form onSubmit={handleSave} className="space-y-4">
           <div>
-            <label className="block text-[13px] font-medium text-[#1F2D23]">
+            <label className="block text-[13px] font-semibold text-[#172B24]">
               Nama Kategori <span className="text-[#D84B45]">*</span>
             </label>
             <input
@@ -225,11 +225,11 @@ export default function KategoriClient({ user }) {
               value={nama}
               onChange={(e) => setNama(e.target.value)}
               placeholder="Contoh: Minuman Segar"
-              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+              className="fs-input mt-1.5 w-full px-3.5 py-2 text-sm"
             />
           </div>
           <div>
-            <label className="block text-[13px] font-medium text-[#1F2D23]">
+            <label className="block text-[13px] font-semibold text-[#172B24]">
               Deskripsi
             </label>
             <textarea
@@ -237,21 +237,21 @@ export default function KategoriClient({ user }) {
               value={deskripsi}
               onChange={(e) => setDeskripsi(e.target.value)}
               placeholder="Keterangan singkat kategori (opsional)"
-              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+              className="fs-input mt-1.5 w-full px-3.5 py-2 text-sm"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="rounded-[10px] border border-[#E4EAE2] bg-white px-4 py-2 text-sm font-semibold text-[#1F2D23] hover:bg-[#F7F9F5]"
+              className="fs-btn-secondary px-4 py-2 text-sm"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-[10px] bg-[#2F7D45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#256638] disabled:opacity-60"
+              className="fs-btn-primary px-4 py-2 text-sm"
             >
               {saving ? "Menyimpan..." : "Simpan"}
             </button>

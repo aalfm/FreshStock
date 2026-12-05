@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, Leaf, LogIn } from "lucide-react";
+import { Eye, EyeOff, LogIn } from "lucide-react";
+import FreshStockLogo from "@/components/FreshStockLogo";
 import { useToast } from "@/components/ToastProvider";
 import { parseResponseJson } from "@/lib/http";
 
@@ -38,7 +40,7 @@ export default function LoginClient() {
       }
 
       showToast(`Selamat datang, ${json.data.nama_lengkap}!`, "success");
-      router.push(json.data.peran === "kasir" ? "/pos" : "/");
+      router.push(json.data.peran === "kasir" ? "/pos" : "/dashboard");
       router.refresh();
     } catch {
       setErrorMsg("Terjadi gangguan jaringan. Silakan coba kembali.");
@@ -47,44 +49,55 @@ export default function LoginClient() {
     }
   }
 
+  function fillDemoAccount(demoUser, demoPass) {
+    setUsername(demoUser);
+    setPassword(demoPass);
+    setErrorMsg("");
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F7F9F5] p-4">
-      <div className="w-full max-w-md rounded-[16px] border border-[#E4EAE2] bg-white p-6 sm:p-8 shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-[#2F7D45] text-white">
-            <Leaf className="h-6 w-6" />
-          </div>
-          <div>
-            <p className="text-lg font-bold text-[#1F2D23]">FreshStock UMKM</p>
-            <p className="text-xs text-[#68756B]">
-              Sistem Persediaan Batch & Penjualan FEFO
-            </p>
-          </div>
+    <main className="min-h-screen w-full bg-[#F5F8F5] flex flex-col items-center justify-center px-4 py-8 sm:px-6">
+      <div className="w-full max-w-[460px] rounded-[12px] border border-[#DCE8DF] bg-white px-6 py-7 shadow-[0_6px_24px_rgba(6,78,59,0.06)] sm:px-8 sm:py-8">
+        {/* Card Brand Header */}
+        <div className="border-b border-[#EBF2ED] pb-5">
+          <Link
+            href="/"
+            aria-label="Kembali ke Beranda FreshStock"
+            className="inline-flex rounded-[8px]"
+          >
+            <FreshStockLogo
+              variant="light"
+              size="md"
+              subtitle="Sistem Inventori Batch & POS FEFO"
+            />
+          </Link>
         </div>
 
-        <div className="mt-6">
-          <h1 className="text-2xl font-bold text-[#1F2D23]">
-            Selamat datang kembali
+        {/* Heading & Description */}
+        <div className="mt-5">
+          <h1 className="text-[22px] font-bold tracking-[-0.02em] text-[#172B24] sm:text-2xl">
+            Masuk ke Akun
           </h1>
-          <p className="mt-1 text-sm text-[#68756B]">
-            Masuk ke akun Anda untuk mengelola stok dan transaksi toko.
+          <p className="mt-1 text-sm text-[#718078]">
+            Masuk untuk mengakses ruang kerja FreshStock.
           </p>
         </div>
 
         {errorMsg && (
           <div
             role="alert"
-            className="mt-4 rounded-[10px] border border-[#F6C5C3] bg-[#FDECEC] px-3.5 py-2.5 text-sm font-medium text-[#D84B45]"
+            className="mt-4 rounded-[8px] border border-[#F6C1BF] bg-[#FDECEC] px-3.5 py-2.5 text-sm font-medium text-[#B9322D]"
           >
             {errorMsg}
           </div>
         )}
 
+        {/* Authentication Form */}
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
             <label
               htmlFor="username"
-              className="block text-[13px] font-medium text-[#1F2D23]"
+              className="block text-[13px] font-semibold text-[#172B24]"
             >
               Username <span className="text-[#D84B45]">*</span>
             </label>
@@ -95,15 +108,16 @@ export default function LoginClient() {
               maxLength={50}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
+              aria-invalid={Boolean(errorMsg) || undefined}
               placeholder="Contoh: admin atau kasir"
-              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] bg-white px-3.5 py-2.5 text-sm text-[#1F2D23] focus:border-[#2F7D45] focus:outline-none"
+              className="fs-input fs-input-form mt-1.5 w-full px-3.5"
             />
           </div>
 
           <div>
             <label
               htmlFor="password"
-              className="block text-[13px] font-medium text-[#1F2D23]"
+              className="block text-[13px] font-semibold text-[#172B24]"
             >
               Password <span className="text-[#D84B45]">*</span>
             </label>
@@ -115,21 +129,24 @@ export default function LoginClient() {
                 maxLength={128}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                aria-invalid={Boolean(errorMsg) || undefined}
                 placeholder="Masukkan password"
-                className="w-full rounded-[10px] border border-[#E4EAE2] bg-white px-3.5 py-2.5 pr-10 text-sm text-[#1F2D23] focus:border-[#2F7D45] focus:outline-none"
+                className="fs-input fs-input-form w-full px-3.5 pr-10"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={
-                  showPassword ? "Sembunyikan password" : "Tampilkan password"
+                  showPassword
+                    ? "Sembunyikan password"
+                    : "Tampilkan password"
                 }
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#68756B] hover:text-[#1F2D23]"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-[6px] p-1 text-[#718078] transition-colors hover:bg-[#E2F4E8]/70 hover:text-[#172B24]"
               >
                 {showPassword ? (
-                  <EyeOff className="h-4 w-4" />
+                  <EyeOff className="h-4 w-4" strokeWidth={1.75} />
                 ) : (
-                  <Eye className="h-4 w-4" />
+                  <Eye className="h-4 w-4" strokeWidth={1.75} />
                 )}
               </button>
             </div>
@@ -138,26 +155,51 @@ export default function LoginClient() {
           <button
             type="submit"
             disabled={loading}
-            className="mt-2 flex w-full items-center justify-center gap-2 rounded-[10px] bg-[#2F7D45] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#256638] disabled:opacity-60"
+            className="fs-btn-primary mt-2 flex w-full items-center justify-center gap-2 px-4 py-2.5 text-sm"
           >
-            <LogIn className="h-4 w-4" />
+            <LogIn className="h-4 w-4" strokeWidth={1.75} />
             <span>{loading ? "Memproses..." : "Masuk"}</span>
           </button>
         </form>
 
-        <div className="mt-6 rounded-[12px] border border-[#E4EAE2] bg-[#F7F9F5] p-3.5 text-xs text-[#68756B]">
-          <p className="font-semibold text-[#1F2D23]">Akun Demo Pengujian:</p>
-          <p className="mt-1">
-            Pemilik/Admin:{" "}
-            <span className="font-mono text-[#1F2D23]">admin</span> /{" "}
-            <span className="font-mono text-[#1F2D23]">admin123</span>
+        {/* Compact Demo Accounts */}
+        <div className="mt-6 border-t border-[#EBF2ED] pt-4">
+          <p className="text-[11px] font-semibold tracking-[0.04em] text-[#718078] uppercase">
+            Akun Demo
           </p>
-          <p>
-            Kasir: <span className="font-mono text-[#1F2D23]">kasir</span> /{" "}
-            <span className="font-mono text-[#1F2D23]">kasir123</span>
-          </p>
+          <div className="mt-2 space-y-1.5">
+            <button
+              type="button"
+              onClick={() => fillDemoAccount("admin", "admin123")}
+              className="flex w-full flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#E0EAE3] bg-[#F5F8F5] px-3 py-2 text-xs transition-colors hover:border-[#159B68] hover:bg-[#E2F4E8]/70"
+            >
+              <span className="font-medium text-[#172B24]">
+                Pemilik / Admin
+              </span>
+              <span className="font-mono text-[11px] text-[#718078]">
+                admin / admin123
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => fillDemoAccount("kasir", "kasir123")}
+              className="flex w-full flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#E0EAE3] bg-[#F5F8F5] px-3 py-2 text-xs transition-colors hover:border-[#159B68] hover:bg-[#E2F4E8]/70"
+            >
+              <span className="font-medium text-[#172B24]">Kasir</span>
+              <span className="font-mono text-[11px] text-[#718078]">
+                kasir / kasir123
+              </span>
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+
+      <Link
+        href="/"
+        className="mt-5 text-xs font-medium text-[#718078] transition-colors hover:text-[#087F5B]"
+      >
+        Kembali ke Beranda
+      </Link>
+    </main>
   );
 }

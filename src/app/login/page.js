@@ -5,7 +5,7 @@ import LoginClient from "@/components/LoginClient";
 export default async function LoginPage() {
   const session = await getSession();
   if (session) {
-    redirect(session.peran === "kasir" ? "/pos" : "/");
+    redirect(session.peran === "kasir" ? "/pos" : "/dashboard");
   }
   return <LoginClient />;
 }

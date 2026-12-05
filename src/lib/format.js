@@ -120,3 +120,19 @@ export function getBatchExpiryStatus(
   }
   return { code: "aman", label: "Aman", diffDays };
 }
+
+/**
+ * Menentukan status ketersediaan produk di katalog publik berdasarkan stok layak jual
+ * (batch aktif non-kedaluwarsa, selaras dengan alokasi FEFO POS) dan batas minimum.
+ */
+export function getPublicAvailabilityStatus(sellableStock, minStock = 0) {
+  const stock = Number(sellableStock) || 0;
+  const min = Number(minStock) || 0;
+  if (stock <= 0) {
+    return { code: "habis", label: "Stok Habis" };
+  }
+  if (stock <= min) {
+    return { code: "terbatas", label: "Stok Terbatas" };
+  }
+  return { code: "tersedia", label: "Tersedia" };
+}

@@ -2,11 +2,7 @@ import { Pool } from "pg";
 
 const globalForPg = globalThis;
 
-function createPool() {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) {
-    throw new Error("DATABASE_URL belum dikonfigurasi pada environment.");
-  }
+function createPool(connectionString) {
   return new Pool({
     connectionString,
     max: 10,
@@ -16,8 +12,22 @@ function createPool() {
 }
 
 export function getPool() {
-  if (!globalForPg.__freshstockPgPool) {
-    globalForPg.__freshstockPgPool = createPool();
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error("DATABASE_URL belum dikonfigurasi pada environment.");
+  }
+
+  // Recreate pool when DATABASE_URL changes (e.g. .env.local reload in next dev)
+  if (
+    !globalForPg.__freshstockPgPool ||
+    globalForPg.__freshstockPgUrl !== connectionString
+  ) {
+    const prevPool = globalForPg.__freshstockPgPool;
+    globalForPg.__freshstockPgPool = createPool(connectionString);
+    globalForPg.__freshstockPgUrl = connectionString;
+    if (prevPool) {
+      prevPool.end().catch(() => {});
+    }
   }
   return globalForPg.__freshstockPgPool;
 }

@@ -3,18 +3,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Search,
-  ShoppingCart,
   Plus,
   Minus,
   Trash2,
-  CheckCircle2,
-  Info,
   Printer,
   UserPlus,
 } from "lucide-react";
 import AppShell from "./AppShell";
+import FreshStockLogo from "./FreshStockLogo";
 import StatusBadge from "./StatusBadge";
 import Modal from "./Modal";
+import CustomSelect from "./CustomSelect";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
 import { useToast } from "./ToastProvider";
 import {
@@ -324,6 +323,11 @@ export default function PosClient({ user }) {
     }
   }
 
+  const totalItemsInCart = cart.reduce(
+    (s, c) => s + (Number(c.jumlah) || 0),
+    0
+  );
+
   return (
     <AppShell
       user={user}
@@ -331,38 +335,40 @@ export default function PosClient({ user }) {
       description="Alokasi stok otomatis mengikuti batch kedaluwarsa terdekat (FEFO)."
     >
       <div className="no-print">
-        <div className="mb-4 flex items-center gap-2 rounded-[12px] border border-[#C6E3C2] bg-[#EAF4E8] px-4 py-2.5 text-xs sm:text-sm text-[#1F2D23]">
-          <Info className="h-4 w-4 shrink-0 text-[#2F7D45]" />
-          <span>
-            <strong>Kedaluwarsa Terdekat Digunakan Dahulu:</strong> Sistem
-            otomatis memilih batch yang masih layak jual dan memblokir batch
-            yang sudah kedaluwarsa.
-          </span>
+        <div className="mb-5 rounded-[8px] border border-[#B2E6CE] border-l-[3px] border-l-[#159B68] bg-[#DDF5E8]/50 px-4 py-2.5 text-xs sm:text-sm text-[#172B24]">
+          <strong className="font-semibold text-[#064E3B]">
+            Kedaluwarsa Terdekat Digunakan Dahulu:
+          </strong>{" "}
+          Sistem otomatis memilih batch yang masih layak jual dan memblokir
+          batch yang sudah kedaluwarsa.
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Kiri: Katalog Produk */}
           <section className="lg:col-span-7 space-y-4">
-            <div className="relative">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#68756B]" />
+            <div className="relative max-w-md">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#718078]"
+                strokeWidth={1.75}
+              />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari produk atau kategori..."
-                className="w-full rounded-[10px] border border-[#E4EAE2] bg-white pl-10 pr-4 py-2.5 text-sm focus:border-[#2F7D45] focus:outline-none"
+                className="fs-input fs-input-compact w-full pl-9 pr-3"
               />
             </div>
 
             {categories.length > 0 && (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
                   onClick={() => setSelectedKategori("")}
-                  className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`rounded-[8px] border px-3 py-1.5 text-xs font-semibold transition-colors ${
                     selectedKategori === ""
-                      ? "border-[#2F7D45] bg-[#EAF4E8] text-[#2F7D45]"
-                      : "border-[#E4EAE2] bg-white text-[#68756B] hover:bg-[#F7F9F5]"
+                      ? "border-[#064E3B] bg-[#064E3B] text-white"
+                      : "border-[#E0EAE3] bg-white text-[#718078] hover:bg-[#F1F6F2] hover:text-[#172B24]"
                   }`}
                 >
                   Semua Kategori
@@ -374,10 +380,10 @@ export default function PosClient({ user }) {
                     onClick={() =>
                       setSelectedKategori(String(cat.id_kategori))
                     }
-                    className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`rounded-[8px] border px-3 py-1.5 text-xs font-semibold transition-colors ${
                       String(selectedKategori) === String(cat.id_kategori)
-                        ? "border-[#2F7D45] bg-[#EAF4E8] text-[#2F7D45]"
-                        : "border-[#E4EAE2] bg-white text-[#68756B] hover:bg-[#F7F9F5]"
+                        ? "border-[#064E3B] bg-[#064E3B] text-white"
+                        : "border-[#E0EAE3] bg-white text-[#718078] hover:bg-[#F1F6F2] hover:text-[#172B24]"
                     }`}
                   >
                     {cat.nama_kategori}
@@ -400,21 +406,25 @@ export default function PosClient({ user }) {
                 {filteredProducts.map((p) => {
                   const habis = p.stok_tersedia <= 0;
                   const menipis = !habis && p.stok_tersedia <= p.stok_minimum;
+                  const inCartQty =
+                    cart.find((c) => c.id_produk === p.id_produk)?.jumlah || 0;
                   return (
                     <button
                       key={p.id_produk}
                       type="button"
                       disabled={habis}
                       onClick={() => addToCart(p)}
-                      className={`flex flex-col justify-between rounded-[14px] border p-4 text-left transition-colors ${
+                      className={`group flex flex-col justify-between rounded-[10px] border p-4 text-left transition-colors ${
                         habis
-                          ? "border-[#E4EAE2] bg-[#F7F9F5] opacity-60 cursor-not-allowed"
-                          : "border-[#E4EAE2] bg-white hover:border-[#2F7D45] hover:bg-[#EAF4E8]/30"
+                          ? "border-[#E0EAE3] bg-[#F1F6F2]/70 opacity-60 cursor-not-allowed"
+                          : inCartQty > 0
+                          ? "border-[#159B68] bg-white ring-1 ring-[#159B68]/25"
+                          : "border-[#E0EAE3] bg-white hover:border-[#159B68]"
                       }`}
                     >
-                      <div>
+                      <div className="w-full">
                         <div className="flex items-start justify-between gap-2">
-                          <span className="text-[11px] font-medium text-[#68756B]">
+                          <span className="text-[11px] font-semibold text-[#718078]">
                             {p.nama_kategori}
                           </span>
                           {habis ? (
@@ -428,18 +438,25 @@ export default function PosClient({ user }) {
                             <StatusBadge variant="aman" />
                           )}
                         </div>
-                        <h3 className="mt-1.5 text-sm font-semibold text-[#1F2D23]">
+                        <h3 className="mt-2 text-sm font-semibold text-[#172B24] group-hover:text-[#087F5B] transition-colors">
                           {p.nama_produk}
                         </h3>
                       </div>
 
-                      <div className="mt-3 flex items-end justify-between">
-                        <span className="text-base font-bold text-[#2F7D45]">
-                          {formatRupiah(p.harga_jual)}
-                        </span>
-                        <span className="text-xs font-medium text-[#68756B]">
-                          Layak jual: {p.stok_tersedia} {p.satuan}
-                        </span>
+                      <div className="mt-4 pt-3 border-t border-[#E0EAE3]/70 flex items-end justify-between gap-2 w-full">
+                        <div>
+                          <span className="fs-tabular block text-base font-bold text-[#087F5B]">
+                            {formatRupiah(p.harga_jual)}
+                          </span>
+                          <span className="fs-tabular text-xs font-medium text-[#718078]">
+                            Layak jual: {p.stok_tersedia} {p.satuan}
+                          </span>
+                        </div>
+                        {!habis && (
+                          <span className="inline-flex h-7 items-center justify-center rounded-[6px] border border-[#E0EAE3] bg-[#F7FAF6] px-2.5 text-xs font-semibold text-[#087F5B] group-hover:bg-[#087F5B] group-hover:text-white group-hover:border-[#087F5B] transition-colors">
+                            {inCartQty > 0 ? `+ (${inCartQty})` : "+ Tambah"}
+                          </span>
+                        )}
                       </div>
                     </button>
                   );
@@ -450,97 +467,101 @@ export default function PosClient({ user }) {
 
           {/* Kanan: Keranjang & Checkout */}
           <section className="lg:col-span-5">
-            <div className="sticky top-20 rounded-[14px] border border-[#E4EAE2] bg-white p-5 space-y-4">
-              <div className="flex items-center justify-between border-b border-[#E4EAE2] pb-3">
-                <div className="flex items-center gap-2">
-                  <ShoppingCart className="h-5 w-5 text-[#2F7D45]" />
-                  <h2 className="text-base font-semibold text-[#1F2D23]">
-                    Keranjang Transaksi
-                  </h2>
-                </div>
-                <span className="rounded-full bg-[#EAF4E8] px-2.5 py-0.5 text-xs font-semibold text-[#2F7D45]">
-                  {cart.reduce((s, c) => s + (Number(c.jumlah) || 0), 0)} item
+            <div className="sticky top-24 fs-card p-5 space-y-4">
+              <div className="flex items-center justify-between border-b border-[#E0EAE3] pb-3.5">
+                <h2 className="text-[15px] font-semibold text-[#172B24]">
+                  Keranjang Transaksi
+                </h2>
+                <span className="fs-tabular rounded-[5px] bg-[#DDF5E8] border border-[#B2E6CE] px-2 py-0.5 text-xs font-semibold text-[#087F5B]">
+                  {totalItemsInCart} item
                 </span>
               </div>
 
               {cart.length === 0 ? (
-                <div className="py-8 text-center text-sm text-[#68756B]">
+                <div className="py-8 text-center text-sm text-[#718078] rounded-[8px] border border-dashed border-[#C5D9CC] bg-[#F7FAF6]/60 px-4">
                   Pilih produk di sebelah kiri untuk ditambahkan ke keranjang.
                 </div>
               ) : (
-                <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
-                  {cart.map((item) => (
-                    <div
-                      key={item.id_produk}
-                      className="flex items-center justify-between gap-3 rounded-[10px] border border-[#E4EAE2] p-3"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-[#1F2D23]">
-                          {item.nama_produk}
-                        </p>
-                        <p className="text-xs text-[#68756B]">
-                          {formatRupiah(item.harga_jual)} / {item.satuan}
-                        </p>
-                      </div>
+                <div className="divide-y divide-[#E0EAE3] max-h-72 overflow-y-auto pr-1">
+                  {cart.map((item) => {
+                    const lineTotal =
+                      item.harga_jual * (Number(item.jumlah) || 0);
+                    return (
+                      <div
+                        key={item.id_produk}
+                        className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-1"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-[#172B24]">
+                            {item.nama_produk}
+                          </p>
+                          <p className="fs-tabular text-xs text-[#718078]">
+                            {formatRupiah(item.harga_jual)} / {item.satuan} ·{" "}
+                            <strong className="text-[#087F5B]">
+                              {formatRupiah(lineTotal)}
+                            </strong>
+                          </p>
+                        </div>
 
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateQty(
-                              item.id_produk,
-                              (Number(item.jumlah) || 1) - 1
-                            )
-                          }
-                          aria-label="Kurangi jumlah"
-                          className="rounded-lg border border-[#E4EAE2] p-1 text-[#1F2D23] hover:bg-[#F7F9F5]"
-                        >
-                          <Minus className="h-3.5 w-3.5" />
-                        </button>
-                        <input
-                          type="number"
-                          min="1"
-                          max={item.stok_tersedia}
-                          step="1"
-                          value={item.jumlah}
-                          onChange={(e) =>
-                            updateQty(item.id_produk, e.target.value)
-                          }
-                          onBlur={() => normalizeQtyOnBlur(item.id_produk)}
-                          aria-label={`Jumlah ${item.nama_produk}`}
-                          className="w-12 rounded-lg border border-[#E4EAE2] py-1 text-center text-xs font-semibold"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateQty(
-                              item.id_produk,
-                              (Number(item.jumlah) || 0) + 1
-                            )
-                          }
-                          aria-label="Tambah jumlah"
-                          className="rounded-lg border border-[#E4EAE2] p-1 text-[#1F2D23] hover:bg-[#F7F9F5]"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => updateQty(item.id_produk, 0)}
-                          aria-label="Hapus item"
-                          className="ml-1 rounded-lg p-1 text-[#D84B45] hover:bg-[#FDECEC]"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateQty(
+                                item.id_produk,
+                                (Number(item.jumlah) || 1) - 1
+                              )
+                            }
+                            aria-label="Kurangi jumlah"
+                            className="rounded-[6px] border border-[#E0EAE3] bg-white p-1.5 text-[#172B24] hover:bg-[#F1F6F2] transition-colors"
+                          >
+                            <Minus className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          </button>
+                          <input
+                            type="number"
+                            min="1"
+                            max={item.stok_tersedia}
+                            step="1"
+                            value={item.jumlah}
+                            onChange={(e) =>
+                              updateQty(item.id_produk, e.target.value)
+                            }
+                            onBlur={() => normalizeQtyOnBlur(item.id_produk)}
+                            aria-label={`Jumlah ${item.nama_produk}`}
+                            className="fs-input fs-tabular w-12 py-1 text-center text-xs font-semibold"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateQty(
+                                item.id_produk,
+                                (Number(item.jumlah) || 0) + 1
+                              )
+                            }
+                            aria-label="Tambah jumlah"
+                            className="rounded-[6px] border border-[#E0EAE3] bg-white p-1.5 text-[#172B24] hover:bg-[#F1F6F2] transition-colors"
+                          >
+                            <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateQty(item.id_produk, 0)}
+                            aria-label="Hapus item"
+                            className="ml-0.5 rounded-[6px] p-1.5 text-[#B9322D] hover:bg-[#FDECEC] transition-colors"
+                          >
+                            <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 
-              <div className="space-y-3 border-t border-[#E4EAE2] pt-4">
+              <div className="space-y-3.5 border-t border-[#E0EAE3] pt-4">
                 <div>
                   <div className="flex items-center justify-between">
-                    <label className="block text-xs font-medium text-[#68756B]">
+                    <label className="block text-xs font-semibold text-[#718078]">
                       Pelanggan
                     </label>
                     <button
@@ -551,31 +572,34 @@ export default function PosClient({ user }) {
                         setNewCustomerAlamat("");
                         setCustomerModalOpen(true);
                       }}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#2F7D45] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#087F5B] hover:underline"
                     >
-                      <UserPlus className="h-3.5 w-3.5" />
+                      <UserPlus className="h-3.5 w-3.5" strokeWidth={1.75} />
                       Pelanggan Baru
                     </button>
                   </div>
-                  <select
+                  <CustomSelect
+                    searchable
+                    searchPlaceholder="Cari nama pelanggan..."
                     value={idPelanggan}
-                    onChange={(e) => setIdPelanggan(e.target.value)}
-                    className="mt-1 w-full rounded-[10px] border border-[#E4EAE2] bg-white px-3 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
-                  >
-                    <option value="">Pelanggan Umum (Default)</option>
-                    {customers.map((c) => (
-                      <option key={c.id_pelanggan} value={c.id_pelanggan}>
-                        {c.nama_pelanggan}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setIdPelanggan}
+                    ariaLabel="Pilih pelanggan"
+                    className="mt-1.5 w-full"
+                    options={[
+                      { value: "", label: "Pelanggan Umum (Default)" },
+                      ...customers.map((c) => ({
+                        value: String(c.id_pelanggan),
+                        label: c.nama_pelanggan,
+                      })),
+                    ]}
+                  />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[#68756B]">
+                  <label className="block text-xs font-semibold text-[#718078]">
                     Metode Pembayaran
                   </label>
-                  <div className="mt-1.5 grid grid-cols-4 gap-2">
+                  <div className="mt-1.5 grid grid-cols-4 gap-1.5">
                     {METODE_PEMBAYARAN.map((m) => (
                       <button
                         key={m}
@@ -586,8 +610,8 @@ export default function PosClient({ user }) {
                         }}
                         className={`rounded-[8px] border py-2 text-xs font-semibold transition-colors ${
                           metode === m
-                            ? "border-[#2F7D45] bg-[#EAF4E8] text-[#2F7D45]"
-                            : "border-[#E4EAE2] bg-white text-[#68756B] hover:bg-[#F7F9F5]"
+                            ? "border-[#087F5B] bg-[#DDF5E8] text-[#064E3B]"
+                            : "border-[#E0EAE3] bg-white text-[#718078] hover:bg-[#F1F6F2] hover:text-[#172B24]"
                         }`}
                       >
                         {m}
@@ -598,7 +622,7 @@ export default function PosClient({ user }) {
 
                 {metode === "Tunai" && (
                   <div className="space-y-2">
-                    <label className="block text-xs font-medium text-[#68756B]">
+                    <label className="block text-xs font-semibold text-[#718078]">
                       Uang Diterima (Opsional)
                     </label>
                     <input
@@ -608,14 +632,14 @@ export default function PosClient({ user }) {
                       value={uangDibayar}
                       onChange={(e) => setUangDibayar(e.target.value)}
                       placeholder="Masukkan nominal uang tunai"
-                      className="w-full rounded-[10px] border border-[#E4EAE2] px-3 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+                      className="fs-input fs-tabular w-full px-3 py-2 text-sm"
                     />
                     {totalHarga > 0 && (
                       <div className="flex flex-wrap gap-1.5">
                         <button
                           type="button"
                           onClick={() => setUangDibayar(String(totalHarga))}
-                          className="rounded-md border border-[#E4EAE2] bg-[#F7F9F5] px-2.5 py-1 text-[11px] font-semibold text-[#1F2D23] hover:bg-[#EAF4E8]"
+                          className="rounded-[6px] border border-[#B2E6CE] bg-[#DDF5E8]/70 px-2.5 py-1 text-[11px] font-semibold text-[#064E3B] hover:bg-[#DDF5E8] transition-colors"
                         >
                           Uang Pas
                         </button>
@@ -624,7 +648,7 @@ export default function PosClient({ user }) {
                             key={nom}
                             type="button"
                             onClick={() => setUangDibayar(String(nom))}
-                            className="rounded-md border border-[#E4EAE2] bg-[#F7F9F5] px-2.5 py-1 text-[11px] font-semibold text-[#1F2D23] hover:bg-[#EAF4E8]"
+                            className="fs-tabular rounded-[6px] border border-[#E0EAE3] bg-[#F7FAF6] px-2.5 py-1 text-[11px] font-semibold text-[#172B24] hover:bg-[#F1F6F2] transition-colors"
                           >
                             {formatRupiah(nom)}
                           </button>
@@ -634,24 +658,27 @@ export default function PosClient({ user }) {
                   </div>
                 )}
 
-                <div className="rounded-[12px] bg-[#F7F9F5] p-3.5 space-y-1.5">
-                  <div className="flex justify-between text-xs text-[#68756B]">
+                {/* Checkout Summary Highlight */}
+                <div className="fs-hero-gradient rounded-[10px] p-4 text-white space-y-2">
+                  <div className="flex justify-between text-xs text-[#CBE5D8]">
                     <span>Subtotal</span>
-                    <span>{formatRupiah(totalHarga)}</span>
+                    <span className="fs-tabular">{formatRupiah(totalHarga)}</span>
                   </div>
-                  <div className="flex justify-between text-base font-bold text-[#1F2D23]">
-                    <span>Total Bayar</span>
-                    <span className="text-[#2F7D45]">
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-sm font-semibold text-white">
+                      Total Bayar
+                    </span>
+                    <span className="fs-tabular text-xl font-extrabold text-[#B7E36A]">
                       {formatRupiah(totalHarga)}
                     </span>
                   </div>
                   {metode === "Tunai" && kembalian !== null && (
-                    <div className="flex justify-between border-t border-[#E4EAE2] pt-1.5 text-xs font-semibold">
-                      <span className="text-[#68756B]">Kembalian</span>
+                    <div className="flex justify-between border-t border-white/15 pt-2 text-xs font-semibold">
+                      <span className="text-[#CBE5D8]">Kembalian</span>
                       <span
-                        className={
-                          kembalian < 0 ? "text-[#D84B45]" : "text-[#27834A]"
-                        }
+                        className={`fs-tabular ${
+                          kembalian < 0 ? "text-[#FCA5A5]" : "text-[#B7E36A]"
+                        }`}
                       >
                         {kembalian < 0
                           ? `Kurang ${formatRupiah(Math.abs(kembalian))}`
@@ -665,7 +692,7 @@ export default function PosClient({ user }) {
                   type="button"
                   disabled={cart.length === 0 || submitting}
                   onClick={handleCheckout}
-                  className="w-full rounded-[10px] bg-[#2F7D45] px-4 py-3 text-sm font-semibold text-white hover:bg-[#256638] disabled:opacity-50"
+                  className="fs-btn-primary w-full px-4 py-3 text-sm"
                 >
                   {submitting ? "Memproses FEFO..." : "Selesaikan Transaksi"}
                 </button>
@@ -685,7 +712,7 @@ export default function PosClient({ user }) {
       >
         <form onSubmit={handleQuickAddCustomer} className="space-y-4">
           <div>
-            <label className="block text-[13px] font-medium text-[#1F2D23]">
+            <label className="block text-[13px] font-semibold text-[#172B24]">
               Nama Pelanggan <span className="text-[#D84B45]">*</span>
             </label>
             <input
@@ -695,11 +722,11 @@ export default function PosClient({ user }) {
               value={newCustomerNama}
               onChange={(e) => setNewCustomerNama(e.target.value)}
               placeholder="Contoh: Warung Bu Tini"
-              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+              className="fs-input mt-1.5 w-full px-3.5 py-2 text-sm"
             />
           </div>
           <div>
-            <label className="block text-[13px] font-medium text-[#1F2D23]">
+            <label className="block text-[13px] font-semibold text-[#172B24]">
               Nomor HP
             </label>
             <input
@@ -708,11 +735,11 @@ export default function PosClient({ user }) {
               value={newCustomerHp}
               onChange={(e) => setNewCustomerHp(e.target.value)}
               placeholder="0812xxxxxxxx"
-              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+              className="fs-input fs-tabular mt-1.5 w-full px-3.5 py-2 text-sm"
             />
           </div>
           <div>
-            <label className="block text-[13px] font-medium text-[#1F2D23]">
+            <label className="block text-[13px] font-semibold text-[#172B24]">
               Alamat
             </label>
             <textarea
@@ -720,21 +747,21 @@ export default function PosClient({ user }) {
               value={newCustomerAlamat}
               onChange={(e) => setNewCustomerAlamat(e.target.value)}
               placeholder="Alamat lengkap (opsional)"
-              className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+              className="fs-input mt-1.5 w-full px-3.5 py-2 text-sm"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setCustomerModalOpen(false)}
-              className="rounded-[10px] border border-[#E4EAE2] bg-white px-4 py-2 text-sm font-semibold text-[#1F2D23] hover:bg-[#F7F9F5]"
+              className="fs-btn-secondary px-4 py-2 text-sm"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={savingCustomer}
-              className="rounded-[10px] bg-[#2F7D45] px-4 py-2 text-sm font-semibold text-white hover:bg-[#256638] disabled:opacity-60"
+              className="fs-btn-primary px-4 py-2 text-sm"
             >
               {savingCustomer ? "Menyimpan..." : "Simpan & Pilih"}
             </button>
@@ -753,48 +780,50 @@ export default function PosClient({ user }) {
       >
         {receipt && (
           <div>
-            <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="h-7 w-7 text-[#27834A]" />
-              <div>
-                <p className="text-sm font-bold text-[#1F2D23]">
-                  FreshStock UMKM — Transaksi Berhasil
-                </p>
-                <p className="text-xs text-[#68756B]">
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#E0EAE3]">
+              <div className="space-y-1">
+                <FreshStockLogo
+                  variant="light"
+                  size="sm"
+                  subtitle="Struk Penjualan Resmi"
+                />
+                <p className="fs-tabular text-xs text-[#718078] pt-1">
                   No. Transaksi:{" "}
-                  <strong>
+                  <strong className="text-[#172B24]">
                     {formatNoTransaksi(receipt.transaksi.id_transaksi)}
                   </strong>{" "}
                   · {receipt.transaksi.metode_pembayaran} ·{" "}
                   {formatTanggalWaktu(receipt.transaksi.tanggal_transaksi)}
                 </p>
               </div>
+              <StatusBadge variant="berhasil" />
             </div>
 
-            <div className="mt-4 rounded-[12px] border border-[#E4EAE2] overflow-hidden">
-              <table className="w-full text-left text-xs sm:text-sm">
-                <thead className="bg-[#F7F9F5] border-b border-[#E4EAE2] text-[#68756B]">
+            <div className="mt-4 rounded-[8px] border border-[#E0EAE3] overflow-hidden">
+              <table className="fs-table-compact w-full">
+                <thead>
                   <tr>
-                    <th className="px-3.5 py-2">Produk & Batch FEFO</th>
-                    <th className="px-3.5 py-2 text-right">Qty</th>
-                    <th className="px-3.5 py-2 text-right">Subtotal</th>
+                    <th>Produk & Batch FEFO</th>
+                    <th>Qty</th>
+                    <th>Subtotal</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E4EAE2]">
+                <tbody>
                   {receipt.details.map((d) => (
                     <tr key={d.id_detail}>
-                      <td className="px-3.5 py-2.5">
-                        <p className="font-semibold text-[#1F2D23]">
+                      <td>
+                        <p className="font-semibold text-[#172B24]">
                           {d.nama_produk}
                         </p>
-                        <p className="text-[11px] text-[#68756B]">
+                        <p className="fs-tabular text-[11px] text-[#718078]">
                           Batch #{d.id_batch} · Exp:{" "}
                           {formatTanggal(d.tanggal_kedaluwarsa)}
                         </p>
                       </td>
-                      <td className="px-3.5 py-2.5 text-right">
+                      <td className="fs-tabular whitespace-nowrap">
                         {d.jumlah} {d.satuan}
                       </td>
-                      <td className="px-3.5 py-2.5 text-right font-semibold">
+                      <td className="fs-tabular font-semibold text-[#172B24] whitespace-nowrap">
                         {formatRupiah(d.subtotal)}
                       </td>
                     </tr>
@@ -803,25 +832,29 @@ export default function PosClient({ user }) {
               </table>
             </div>
 
-            <div className="mt-4 rounded-[10px] bg-[#EAF4E8] px-4 py-3 space-y-1">
+            <div className="mt-4 rounded-[8px] bg-[#DDF5E8]/60 border border-[#B2E6CE] px-4 py-3 space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold text-[#1F2D23]">
+                <span className="text-sm font-semibold text-[#172B24]">
                   Total Transaksi
                 </span>
-                <span className="text-lg font-bold text-[#2F7D45]">
+                <span className="fs-tabular text-lg font-bold text-[#087F5B]">
                   {formatRupiah(receipt.transaksi.total_harga)}
                 </span>
               </div>
               {receipt.transaksi.uang_dibayar !== null &&
                 receipt.transaksi.uang_dibayar !== undefined && (
                   <>
-                    <div className="flex items-center justify-between text-xs text-[#68756B]">
+                    <div className="flex items-center justify-between text-xs text-[#718078]">
                       <span>Uang Diterima</span>
-                      <span>{formatRupiah(receipt.transaksi.uang_dibayar)}</span>
+                      <span className="fs-tabular">
+                        {formatRupiah(receipt.transaksi.uang_dibayar)}
+                      </span>
                     </div>
-                    <div className="flex items-center justify-between text-xs font-semibold text-[#1F2D23]">
+                    <div className="flex items-center justify-between text-xs font-semibold text-[#172B24]">
                       <span>Kembalian</span>
-                      <span>{formatRupiah(receipt.transaksi.kembalian || 0)}</span>
+                      <span className="fs-tabular">
+                        {formatRupiah(receipt.transaksi.kembalian || 0)}
+                      </span>
                     </div>
                   </>
                 )}
@@ -831,15 +864,15 @@ export default function PosClient({ user }) {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[10px] border border-[#E4EAE2] bg-white py-2.5 text-sm font-semibold text-[#1F2D23] hover:bg-[#F7F9F5]"
+                className="fs-btn-secondary inline-flex flex-1 items-center justify-center gap-1.5 py-2.5 text-sm"
               >
-                <Printer className="h-4 w-4 text-[#2F7D45]" />
+                <Printer className="h-4 w-4 text-[#087F5B]" strokeWidth={1.75} />
                 Cetak Struk
               </button>
               <button
                 type="button"
                 onClick={() => setReceipt(null)}
-                className="flex-1 rounded-[10px] bg-[#2F7D45] py-2.5 text-sm font-semibold text-white hover:bg-[#256638]"
+                className="fs-btn-primary flex-1 py-2.5 text-sm"
               >
                 Transaksi Baru
               </button>

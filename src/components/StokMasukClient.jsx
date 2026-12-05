@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { PackagePlus } from "lucide-react";
 import AppShell from "./AppShell";
 import StatusBadge from "./StatusBadge";
+import CustomSelect from "./CustomSelect";
+import DatePickerField from "./DatePickerField";
 import { useToast } from "./ToastProvider";
 import { formatTanggal, getLocalDateString } from "@/lib/format";
 import { parseResponseJson } from "@/lib/http";
@@ -70,7 +71,10 @@ export default function StokMasukClient({ user }) {
     }
     const parsedQty = Number(jumlahMasuk);
     if (!jumlahMasuk || !Number.isInteger(parsedQty) || parsedQty <= 0) {
-      showToast("Jumlah stok masuk harus bilangan bulat lebih besar dari nol.", "warning");
+      showToast(
+        "Jumlah stok masuk harus bilangan bulat lebih besar dari nol.",
+        "warning"
+      );
       return;
     }
     if (!tanggalMasuk || !tanggalKedaluwarsa) {
@@ -120,45 +124,44 @@ export default function StokMasukClient({ user }) {
       title="Stok Masuk"
       description="Setiap stok masuk akan dicatat sebagai batch baru."
     >
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
         {/* Form Stok Masuk */}
-        <section className="lg:col-span-2 rounded-[14px] border border-[#E4EAE2] bg-white p-6 h-fit">
-          <div className="flex items-center gap-2 mb-4">
-            <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#EAF4E8] text-[#2F7D45]">
-              <PackagePlus className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-semibold text-[#1F2D23]">
-                Catat Penerimaan Batch Baru
-              </h2>
-              <p className="text-xs text-[#68756B]">
-                Tidak menimpa stok batch sebelumnya.
-              </p>
-            </div>
+        <section className="lg:col-span-2 fs-card p-6">
+          <div className="pb-4 mb-4 border-b border-[#E0EAE3]">
+            <h2 className="text-[15px] font-semibold text-[#172B24]">
+              Catat Penerimaan Batch Baru
+            </h2>
+            <p className="mt-0.5 text-xs text-[#718078]">
+              Tidak menimpa stok batch sebelumnya.
+            </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-[13px] font-medium text-[#1F2D23]">
+              <label className="block text-[13px] font-semibold text-[#172B24]">
                 Pilih Produk <span className="text-[#D84B45]">*</span>
               </label>
-              <select
+              <CustomSelect
                 required
+                searchable
+                searchPlaceholder="Cari nama produk..."
                 value={idProduk}
-                onChange={(e) => setIdProduk(e.target.value)}
-                className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] bg-white px-3.5 py-2.5 text-sm focus:border-[#2F7D45] focus:outline-none"
-              >
-                <option value="">-- Pilih Produk --</option>
-                {products.map((p) => (
-                  <option key={p.id_produk} value={p.id_produk}>
-                    {p.nama_produk} (Stok saat ini: {p.stok_tersedia} {p.satuan})
-                  </option>
-                ))}
-              </select>
+                onChange={setIdProduk}
+                ariaLabel="Pilih Produk"
+                placeholder="-- Pilih Produk --"
+                className="mt-1.5 w-full"
+                options={[
+                  { value: "", label: "-- Pilih Produk --" },
+                  ...products.map((p) => ({
+                    value: String(p.id_produk),
+                    label: `${p.nama_produk} (Stok saat ini: ${p.stok_tersedia} ${p.satuan})`,
+                  })),
+                ]}
+              />
             </div>
 
             <div>
-              <label className="block text-[13px] font-medium text-[#1F2D23]">
+              <label className="block text-[13px] font-semibold text-[#172B24]">
                 Jumlah Stok Masuk <span className="text-[#D84B45]">*</span>
               </label>
               <input
@@ -169,37 +172,47 @@ export default function StokMasukClient({ user }) {
                 value={jumlahMasuk}
                 onChange={(e) => setJumlahMasuk(e.target.value)}
                 placeholder="Contoh: 24"
-                className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2.5 text-sm focus:border-[#2F7D45] focus:outline-none"
+                className="fs-input fs-input-form fs-tabular mt-1.5 w-full px-3.5"
               />
-              <p className="mt-1 text-xs text-[#68756B]">
+              <p className="mt-1 text-xs text-[#718078]">
                 Harus lebih besar dari nol.
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[13px] font-medium text-[#1F2D23]">
+                <label className="block text-[13px] font-semibold text-[#172B24]">
                   Tanggal Masuk <span className="text-[#D84B45]">*</span>
                 </label>
-                <input
-                  type="date"
+                <DatePickerField
                   required
+                  clearable={false}
                   value={tanggalMasuk}
-                  onChange={(e) => setTanggalMasuk(e.target.value)}
-                  className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+                  onChange={setTanggalMasuk}
+                  ariaLabel="Tanggal Masuk"
+                  placeholder="Pilih tanggal masuk"
+                  className="mt-1.5 w-full"
                 />
               </div>
               <div>
-                <label className="block text-[13px] font-medium text-[#1F2D23]">
+                <label className="block text-[13px] font-semibold text-[#172B24]">
                   Tanggal Kedaluwarsa <span className="text-[#D84B45]">*</span>
                 </label>
-                <input
-                  type="date"
+                <DatePickerField
                   required
                   min={tanggalMasuk}
                   value={tanggalKedaluwarsa}
-                  onChange={(e) => setTanggalKedaluwarsa(e.target.value)}
-                  className="mt-1.5 w-full rounded-[10px] border border-[#E4EAE2] px-3.5 py-2 text-sm focus:border-[#2F7D45] focus:outline-none"
+                  onChange={setTanggalKedaluwarsa}
+                  ariaLabel="Tanggal Kedaluwarsa"
+                  placeholder="Pilih tanggal kedaluwarsa"
+                  error={
+                    Boolean(
+                      tanggalKedaluwarsa &&
+                        tanggalMasuk &&
+                        tanggalKedaluwarsa < tanggalMasuk
+                    )
+                  }
+                  className="mt-1.5 w-full"
                 />
               </div>
             </div>
@@ -207,7 +220,7 @@ export default function StokMasukClient({ user }) {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-[10px] bg-[#2F7D45] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#256638] disabled:opacity-60"
+              className="fs-btn-primary w-full px-4 py-2.5 text-sm"
             >
               {submitting ? "Menyimpan..." : "Simpan Batch Baru"}
             </button>
@@ -215,9 +228,9 @@ export default function StokMasukClient({ user }) {
         </section>
 
         {/* Daftar Batch Terbaru */}
-        <section className="lg:col-span-3 rounded-[14px] border border-[#E4EAE2] bg-white overflow-hidden">
-          <div className="border-b border-[#E4EAE2] px-5 py-4">
-            <h2 className="text-base font-semibold text-[#1F2D23]">
+        <section className="lg:col-span-3 fs-card overflow-hidden">
+          <div className="border-b border-[#E0EAE3] px-5 py-4">
+            <h2 className="text-[15px] font-semibold text-[#172B24]">
               Daftar Batch Aktif & Terbaru
             </h2>
           </div>
@@ -236,38 +249,38 @@ export default function StokMasukClient({ user }) {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-[#F7F9F5] border-b border-[#E4EAE2] text-xs font-semibold text-[#68756B]">
+              <table className="fs-table-compact">
+                <thead>
                   <tr>
-                    <th className="px-4 py-3">Produk</th>
-                    <th className="px-4 py-3 text-right">Masuk</th>
-                    <th className="px-4 py-3 text-right">Sisa</th>
-                    <th className="px-4 py-3">Kedaluwarsa</th>
-                    <th className="px-4 py-3">Status</th>
+                    <th>Produk</th>
+                    <th>Masuk</th>
+                    <th>Sisa</th>
+                    <th>Kedaluwarsa</th>
+                    <th>Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E4EAE2]">
+                <tbody>
                   {recentBatches.map((b) => (
                     <tr key={b.id_batch}>
-                      <td className="px-4 py-3">
-                        <p className="font-semibold text-[#1F2D23]">
+                      <td className="min-w-[160px] max-w-[220px]">
+                        <p className="truncate font-semibold text-[#172B24]">
                           {b.nama_produk}
                         </p>
-                        <p className="text-xs text-[#68756B]">
+                        <p className="fs-tabular text-xs text-[#718078] whitespace-nowrap">
                           Batch #{b.id_batch} · Masuk{" "}
                           {formatTanggal(b.tanggal_masuk)}
                         </p>
                       </td>
-                      <td className="px-4 py-3 text-right text-[#68756B]">
+                      <td className="fs-tabular text-[#718078] whitespace-nowrap">
                         {b.jumlah_masuk}
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold text-[#1F2D23]">
+                      <td className="fs-tabular font-semibold text-[#172B24] whitespace-nowrap">
                         {b.stok_tersisa} {b.satuan}
                       </td>
-                      <td className="px-4 py-3 text-[#1F2D23]">
+                      <td className="fs-tabular text-[#172B24] whitespace-nowrap">
                         {formatTanggal(b.tanggal_kedaluwarsa)}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="whitespace-nowrap">
                         <StatusBadge
                           variant={
                             b.status_batch === "aman"
