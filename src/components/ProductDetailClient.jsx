@@ -43,7 +43,7 @@ export default function ProductDetailClient({
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <Link
-                href="/katalog"
+                href="/#katalog"
                 className="fs-btn-primary inline-flex items-center px-5 py-2.5 text-sm"
               >
                 Kembali ke Katalog
@@ -72,7 +72,7 @@ export default function ProductDetailClient({
             Beranda
           </Link>
           <span>/</span>
-          <Link href="/katalog" className="fs-link text-xs font-medium">
+          <Link href="/#katalog" className="fs-link text-xs font-medium">
             Katalog Produk
           </Link>
           <span>/</span>
@@ -97,7 +97,7 @@ export default function ProductDetailClient({
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Link
-                  href={`/katalog?kategori=${product.id_kategori}`}
+                  href={`/?kategori=${product.id_kategori}#katalog`}
                   className="fs-link text-xs"
                 >
                   {product.nama_kategori}
@@ -169,13 +169,13 @@ export default function ProductDetailClient({
 
             <div className="flex flex-wrap items-center gap-4 border-t border-[#E0EAE3] pt-5">
               <Link
-                href="/katalog"
+                href="/#katalog"
                 className="fs-btn-secondary inline-flex items-center px-4 py-2 text-sm"
               >
                 Kembali ke Katalog
               </Link>
               <Link
-                href={`/katalog?kategori=${product.id_kategori}`}
+                href={`/?kategori=${product.id_kategori}#katalog`}
                 className="fs-link text-sm"
               >
                 Lihat Kategori {product.nama_kategori}
@@ -196,7 +196,7 @@ export default function ProductDetailClient({
                   Pilihan produk lain yang mungkin sesuai dengan kebutuhan Anda.
                 </p>
               </div>
-              <Link href="/katalog" className="fs-link text-xs sm:text-sm">
+              <Link href="/#katalog" className="fs-link text-xs sm:text-sm">
                 Jelajahi Katalog
               </Link>
             </div>

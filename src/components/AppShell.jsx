@@ -281,7 +281,7 @@ export default function AppShell({
         </div>
         <div className="space-y-2">
           <Link
-            href="/katalog"
+            href="/#katalog"
             onClick={() => setDrawerOpen(false)}
             className="flex w-full items-center justify-center rounded-[8px] border border-white/12 px-3 py-1.5 text-xs font-medium text-[#DDF5E8] underline decoration-[#B7E36A]/65 underline-offset-4 hover:bg-white/8 hover:text-white transition-colors"
           >
