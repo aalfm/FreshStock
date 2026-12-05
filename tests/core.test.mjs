@@ -11,6 +11,8 @@ import {
   getLocalDateString,
   getPublicAvailabilityStatus,
   isValidIsoDate,
+  paginateItems,
+  parseExactTransactionId,
 } from "../src/lib/format.js";
 import {
   sanitizePublicProduct,
@@ -51,11 +53,37 @@ import {
   saveProductImageBuffer,
   validateProductImageUrl,
 } from "../src/lib/productMediaCore.js";
+import {
+  createPosDraft,
+  getPosDraftStorageKey,
+  loadPosDraftsFromStorage,
+  restorePosDraft,
+  savePosDraftsToStorage,
+} from "../src/lib/posDraftCore.js";
 
 test("format helpers: formatRupiah, formatNoTransaksi, getLocalDateString, formatTanggal, isValidIsoDate", () => {
   assert.equal(formatRupiah(15000), "Rp15.000");
   assert.equal(formatRupiah("tidak-valid"), "Rp0");
   assert.equal(formatNoTransaksi(7), "TRX-0007");
+  assert.equal(parseExactTransactionId("TRX-0007"), 7);
+  assert.equal(parseExactTransactionId("trx-42"), 42);
+  assert.equal(parseExactTransactionId("15"), 15);
+  assert.equal(parseExactTransactionId("TRX-0000"), null);
+  assert.equal(parseExactTransactionId("0"), null);
+  assert.equal(parseExactTransactionId("Pelanggan Umum"), null);
+  assert.equal(parseExactTransactionId(""), null);
+
+  const paged = paginateItems([1, 2, 3, 4, 5], 2, 2);
+  assert.deepEqual(paged.items, [3, 4]);
+  assert.deepEqual(paged.pagination, {
+    page: 2,
+    limit: 2,
+    total: 5,
+    total_pages: 3,
+  });
+  const clamped = paginateItems([1, 2, 3], 99, 2);
+  assert.deepEqual(clamped.items, [3]);
+  assert.equal(clamped.pagination.page, 2);
   assert.equal(getLocalDateString(new Date(2026, 10, 28)), "2026-11-28");
   assert.match(formatTanggal("2026-11-28"), /28.*2026/);
   assert.equal(formatTanggal("2026-02-31"), "-");
@@ -790,4 +818,44 @@ test("productMediaCore: magic byte validation, safe path checks, and upload life
   } finally {
     fs.rmSync(tmpBase, { recursive: true, force: true });
   }
+});
+
+test("posDraftCore: creates, persists, and restores drafts with live stock checks", () => {
+  assert.equal(getPosDraftStorageKey(2, 5), "freshstock_pos_drafts_u2_s5");
+  assert.equal(getPosDraftStorageKey(0, 5), null);
+
+  const draft = createPosDraft({
+    cart: [
+      { id_produk: 1, nama_produk: "Jus Jeruk", satuan: "botol", harga_jual: 12000, jumlah: 3 },
+      { id_produk: 2, nama_produk: "Kopi Susu", satuan: "botol", harga_jual: 18000, jumlah: 2 },
+    ],
+    idPelanggan: "10",
+    customerName: "Ibu Ani",
+    metode: "QRIS",
+    label: "Ibu Ani - lupa dompet",
+  });
+  assert.equal(draft.total_qty, 5);
+  assert.equal(draft.total_preview, 72000);
+  assert.equal(draft.label, "Ibu Ani - lupa dompet");
+
+  const store = new Map();
+  const mockStorage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, v),
+  };
+  const key = getPosDraftStorageKey(2, 5);
+  assert.equal(savePosDraftsToStorage(mockStorage, key, [draft]), true);
+  const loaded = loadPosDraftsFromStorage(mockStorage, key);
+  assert.equal(loaded.length, 1);
+
+  const restored = restorePosDraft(loaded[0], [
+    { id_produk: 1, nama_produk: "Jus Jeruk", satuan: "botol", harga_jual: 12500, stok_tersedia: 2, is_active: true },
+    { id_produk: 2, nama_produk: "Kopi Susu", satuan: "botol", harga_jual: 18000, stok_tersedia: 0, is_active: true },
+  ]);
+  assert.equal(restored.cart.length, 1);
+  assert.equal(restored.cart[0].jumlah, 2);
+  assert.equal(restored.cart[0].harga_jual, 12500);
+  assert.equal(restored.idPelanggan, "10");
+  assert.equal(restored.metode, "QRIS");
+  assert.equal(restored.warnings.length, 2);
 });
