@@ -136,3 +136,38 @@ export function getPublicAvailabilityStatus(sellableStock, minStock = 0) {
   }
   return { code: "tersedia", label: "Tersedia" };
 }
+
+/**
+ * Mengekstrak ID transaksi numerik jika input pencarian berupa nomor struk atau ID persis
+ * (misalnya "TRX-0012", "trx-12", atau "12"). Mengembalikan null untuk pencarian teks lain.
+ */
+export function parseExactTransactionId(rawSearch) {
+  const trimmed = String(rawSearch ?? "").trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(/^(?:TRX-)?0*([1-9]\d*)$/i);
+  if (!match) return null;
+  const parsed = Number(match[1]);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+/**
+ * Memotong array item sesuai halaman dan menghasilkan metadata pagination
+ * yang kompatibel dengan komponen Pagination.
+ */
+export function paginateItems(items, page = 1, limit = 12) {
+  const list = Array.isArray(items) ? items : [];
+  const safeLimit = Math.max(1, Math.floor(Number(limit) || 12));
+  const total = list.length;
+  const total_pages = Math.max(1, Math.ceil(total / safeLimit));
+  const safePage = Math.min(Math.max(1, Math.floor(Number(page) || 1)), total_pages);
+  const offset = (safePage - 1) * safeLimit;
+  return {
+    items: list.slice(offset, offset + safeLimit),
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total,
+      total_pages,
+    },
+  };
+}

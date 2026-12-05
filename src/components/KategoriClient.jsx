@@ -5,12 +5,17 @@ import { Plus, Pencil, Trash2 } from "lucide-react";
 import AppShell from "./AppShell";
 import ConfirmDialog from "./ConfirmDialog";
 import Modal from "./Modal";
+import Pagination from "./Pagination";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
 import { useToast } from "./ToastProvider";
+import { paginateItems } from "@/lib/format";
+
+const KATEGORI_PAGE_SIZE = 7;
 
 export default function KategoriClient({ user }) {
   const { showToast } = useToast();
   const [items, setItems] = useState([]);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -114,6 +119,12 @@ export default function KategoriClient({ user }) {
     }
   }
 
+  const { items: pagedItems, pagination: categoryPagination } = paginateItems(
+    items,
+    page,
+    KATEGORI_PAGE_SIZE
+  );
+
   return (
     <AppShell
       user={user}
@@ -155,6 +166,7 @@ export default function KategoriClient({ user }) {
             />
           </div>
         ) : (
+          <>
           <div className="overflow-x-auto">
             <table className="fs-table">
               <thead>
@@ -166,7 +178,7 @@ export default function KategoriClient({ user }) {
                 </tr>
               </thead>
               <tbody>
-                {items.map((item) => (
+                {pagedItems.map((item) => (
                   <tr key={item.id_kategori}>
                     <td className="font-semibold text-[#172B24] whitespace-nowrap">
                       {item.nama_kategori}
@@ -202,6 +214,8 @@ export default function KategoriClient({ user }) {
               </tbody>
             </table>
           </div>
+          <Pagination pagination={categoryPagination} onPageChange={setPage} />
+          </>
         )}
       </div>
 

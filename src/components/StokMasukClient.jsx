@@ -5,6 +5,7 @@ import AppShell from "./AppShell";
 import StatusBadge from "./StatusBadge";
 import CustomSelect from "./CustomSelect";
 import DatePickerField from "./DatePickerField";
+import Pagination from "./Pagination";
 import { useToast } from "./ToastProvider";
 import { formatTanggal, getLocalDateString } from "@/lib/format";
 import { parseResponseJson } from "@/lib/http";
@@ -16,6 +17,8 @@ export default function StokMasukClient({ user }) {
 
   const [products, setProducts] = useState([]);
   const [recentBatches, setRecentBatches] = useState([]);
+  const [pagination, setPagination] = useState(null);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -31,7 +34,7 @@ export default function StokMasukClient({ user }) {
     try {
       const [prodRes, batchRes] = await Promise.all([
         fetch("/api/produk?active_only=true"),
-        fetch("/api/batch-stok?sort=newest&limit=8"),
+        fetch(`/api/batch-stok?sort=newest&limit=7&page=${page}`),
       ]);
       const prodJson = await parseResponseJson(prodRes);
       const batchJson = await parseResponseJson(batchRes);
@@ -60,6 +63,14 @@ export default function StokMasukClient({ user }) {
         );
       }
       setRecentBatches(batchJson.data || []);
+      setPagination(batchJson.pagination || null);
+      if (
+        batchJson.pagination &&
+        batchJson.pagination.total_pages > 0 &&
+        page > batchJson.pagination.total_pages
+      ) {
+        setPage(batchJson.pagination.total_pages);
+      }
     } catch (err) {
       const msg = err.message || "Gagal memuat data produk atau batch.";
       setError(msg);
@@ -67,7 +78,7 @@ export default function StokMasukClient({ user }) {
     } finally {
       setLoading(false);
     }
-  }, [showToast]);
+  }, [page, showToast]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -122,6 +133,7 @@ export default function StokMasukClient({ user }) {
 
       showToast("Batch stok berhasil ditambahkan.", "success");
       setJumlahMasuk("");
+      setPage(1);
       setTanggalKedaluwarsa("");
       loadData();
     } catch {
@@ -261,52 +273,55 @@ export default function StokMasukClient({ user }) {
               />
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="fs-table-compact">
-                <thead>
-                  <tr>
-                    <th>Produk</th>
-                    <th>Masuk</th>
-                    <th>Sisa</th>
-                    <th>Kedaluwarsa</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {recentBatches.map((b) => (
-                    <tr key={b.id_batch}>
-                      <td className="min-w-[160px] max-w-[220px]">
-                        <p className="truncate font-semibold text-[#172B24]">
-                          {b.nama_produk}
-                        </p>
-                        <p className="fs-tabular text-xs text-[#718078] whitespace-nowrap">
-                          Batch #{b.id_batch} · Masuk{" "}
-                          {formatTanggal(b.tanggal_masuk)}
-                        </p>
-                      </td>
-                      <td className="fs-tabular text-[#718078] whitespace-nowrap">
-                        {b.jumlah_masuk}
-                      </td>
-                      <td className="fs-tabular font-semibold text-[#172B24] whitespace-nowrap">
-                        {b.stok_tersisa} {b.satuan}
-                      </td>
-                      <td className="fs-tabular text-[#172B24] whitespace-nowrap">
-                        {formatTanggal(b.tanggal_kedaluwarsa)}
-                      </td>
-                      <td className="whitespace-nowrap">
-                        <StatusBadge
-                          variant={
-                            b.status_batch === "aman"
-                              ? "batch_aman"
-                              : b.status_batch
-                          }
-                        />
-                      </td>
+            <>
+              <div className="overflow-x-auto">
+                <table className="fs-table-compact">
+                  <thead>
+                    <tr>
+                      <th>Produk</th>
+                      <th>Masuk</th>
+                      <th>Sisa</th>
+                      <th>Kedaluwarsa</th>
+                      <th>Status</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {recentBatches.map((b) => (
+                      <tr key={b.id_batch}>
+                        <td className="min-w-[160px] max-w-[220px]">
+                          <p className="truncate font-semibold text-[#172B24]">
+                            {b.nama_produk}
+                          </p>
+                          <p className="fs-tabular text-xs text-[#718078] whitespace-nowrap">
+                            Batch #{b.id_batch} · Masuk{" "}
+                            {formatTanggal(b.tanggal_masuk)}
+                          </p>
+                        </td>
+                        <td className="fs-tabular text-[#718078] whitespace-nowrap">
+                          {b.jumlah_masuk}
+                        </td>
+                        <td className="fs-tabular font-semibold text-[#172B24] whitespace-nowrap">
+                          {b.stok_tersisa} {b.satuan}
+                        </td>
+                        <td className="fs-tabular text-[#172B24] whitespace-nowrap">
+                          {formatTanggal(b.tanggal_kedaluwarsa)}
+                        </td>
+                        <td className="whitespace-nowrap">
+                          <StatusBadge
+                            variant={
+                              b.status_batch === "aman"
+                                ? "batch_aman"
+                                : b.status_batch
+                            }
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <Pagination pagination={pagination} onPageChange={setPage} />
+            </>
           )}
         </section>
       </div>

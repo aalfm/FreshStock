@@ -64,7 +64,7 @@ export default function InventoriClient({ user, initialStatus = "" }) {
       if (expTo) params.set("exp_to", expTo);
       if (includePage) {
         params.set("page", String(page));
-        params.set("limit", "20");
+        params.set("limit", "7");
       }
       return params;
     },
