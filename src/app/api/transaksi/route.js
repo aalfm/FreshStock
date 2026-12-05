@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { isPositiveSafeInt, mapPgError, parseJsonBody, parsePagination, query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { BusinessError, createSaleTransaction } from "@/lib/fefo";
-import { isValidIsoDate } from "@/lib/format";
+import { isValidIsoDate, parseExactTransactionId } from "@/lib/format";
 
 export async function GET(request) {
   const { error, session } = await requireAuth(["admin", "kasir"]);
@@ -22,11 +22,42 @@ export async function GET(request) {
 
     const conditions = [];
     const params = [];
+    let activeShiftId = null;
 
-    // Kasir hanya melihat transaksi yang dibuat olehnya
+    // Kasir hanya melihat transaksi yang dibuat olehnya.
+    // Opsi 2 (Blind Closing Hybrid): jika shift kasir sedang aktif, sembunyikan transaksi
+    // pada shift berjalan dari daftar umum, kecuali pencarian persis nomor struk/ID transaksi.
     if (session.peran === "kasir") {
       params.push(session.id_pengguna);
       conditions.push(`t.id_pengguna = $${params.length}`);
+
+      const activeShiftRes = await query(
+        `SELECT id_shift
+         FROM shift_kasir
+         WHERE id_pengguna = $1
+           AND status IN ('buka', 'menunggu_alasan')
+         ORDER BY opened_at DESC
+         LIMIT 1`,
+        [session.id_pengguna]
+      );
+      activeShiftId = activeShiftRes.rows[0]?.id_shift
+        ? Number(activeShiftRes.rows[0].id_shift)
+        : null;
+
+      if (activeShiftId !== null) {
+        const exactSearchId = parseExactTransactionId(search);
+        params.push(activeShiftId);
+        const activeShiftParam = `$${params.length}`;
+        if (exactSearchId !== null) {
+          params.push(exactSearchId);
+          const exactIdParam = `$${params.length}`;
+          conditions.push(
+            `(t.id_shift IS DISTINCT FROM ${activeShiftParam} OR t.id_transaksi = ${exactIdParam})`
+          );
+        } else {
+          conditions.push(`t.id_shift IS DISTINCT FROM ${activeShiftParam}`);
+        }
+      }
     }
 
     if (idShift) {
@@ -155,6 +186,7 @@ export async function GET(request) {
 
     return NextResponse.json({
       data: res.rows,
+      shift_history_restricted: activeShiftId !== null,
       pagination: {
         page,
         limit,
