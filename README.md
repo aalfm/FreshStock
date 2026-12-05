@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="public/freshstock-icon.svg" alt="Logo FreshStock" width="120" />
+
 # FreshStock UMKM 🥬📦
 
 **Fresh Inventory. Accurate FEFO. Transparent POS.**
