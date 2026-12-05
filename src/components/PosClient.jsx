@@ -24,6 +24,7 @@ import StatusBadge from "./StatusBadge";
 import ProductImage from "./ProductImage";
 import Modal from "./Modal";
 import CustomSelect from "./CustomSelect";
+import Pagination from "./Pagination";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
 import { useToast } from "./ToastProvider";
 import {
@@ -31,6 +32,7 @@ import {
   formatRupiah,
   formatTanggal,
   formatTanggalWaktu,
+  paginateItems,
 } from "@/lib/format";
 import { parseResponseJson } from "@/lib/http";
 import {
@@ -42,6 +44,7 @@ import {
 } from "@/lib/posDraftCore";
 
 const METODE_PEMBAYARAN = ["Tunai", "QRIS", "Transfer", "Kartu"];
+const POS_PRODUCT_PAGE_SIZE = 6;
 
 function generateClientIdempotencyKey() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -60,6 +63,7 @@ export default function PosClient({ user }) {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [selectedKategori, setSelectedKategori] = useState("");
+  const [productPage, setProductPage] = useState(1);
 
   const [cart, setCart] = useState([]);
   const [idPelanggan, setIdPelanggan] = useState("");
@@ -853,7 +857,10 @@ export default function PosClient({ user }) {
               <input
                 type="text"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setProductPage(1);
+                }}
                 placeholder="Cari produk atau kategori..."
                 className="fs-input fs-input-compact w-full pl-9 pr-3"
               />
@@ -863,7 +870,10 @@ export default function PosClient({ user }) {
               <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setSelectedKategori("")}
+                  onClick={() => {
+                    setSelectedKategori("");
+                    setProductPage(1);
+                  }}
                   className={`rounded-[8px] border px-3 py-1.5 text-xs font-semibold transition-colors ${
                     selectedKategori === ""
                       ? "border-[#064E3B] bg-[#064E3B] text-white"
@@ -876,9 +886,10 @@ export default function PosClient({ user }) {
                   <button
                     key={cat.id_kategori}
                     type="button"
-                    onClick={() =>
-                      setSelectedKategori(String(cat.id_kategori))
-                    }
+                    onClick={() => {
+                      setSelectedKategori(String(cat.id_kategori));
+                      setProductPage(1);
+                    }}
                     className={`rounded-[8px] border px-3 py-1.5 text-xs font-semibold transition-colors ${
                       String(selectedKategori) === String(cat.id_kategori)
                         ? "border-[#064E3B] bg-[#064E3B] text-white"
@@ -901,8 +912,13 @@ export default function PosClient({ user }) {
                 description="Coba kata kunci atau kategori lain, atau tambahkan stok masuk terlebih dahulu."
               />
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                {filteredProducts.map((p) => {
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {paginateItems(
+                    filteredProducts,
+                    productPage,
+                    POS_PRODUCT_PAGE_SIZE
+                  ).items.map((p) => {
                   const habis = p.stok_tersedia <= 0;
                   const menipis = !habis && p.stok_tersedia <= p.stok_minimum;
                   const inCartQty =
@@ -969,7 +985,26 @@ export default function PosClient({ user }) {
                     </button>
                   );
                 })}
-              </div>
+                </div>
+                {paginateItems(
+                  filteredProducts,
+                  productPage,
+                  POS_PRODUCT_PAGE_SIZE
+                ).pagination.total_pages > 1 && (
+                  <div className="fs-card mt-4 overflow-hidden">
+                    <Pagination
+                      pagination={
+                        paginateItems(
+                          filteredProducts,
+                          productPage,
+                          POS_PRODUCT_PAGE_SIZE
+                        ).pagination
+                      }
+                      onPageChange={setProductPage}
+                    />
+                  </div>
+                )}
+              </>
             )}
           </section>
 
