@@ -1,216 +1,242 @@
-# FreshStock UMKM
+<div align="center">
 
-Aplikasi web operasional untuk UMKM makanan dan minuman dalam mengelola master produk, pencatatan batch stok masuk, pemantauan tanggal kedaluwarsa, serta transaksi penjualan kasir (POS) berbasis **FEFO (_First Expired, First Out_)**.
+# FreshStock UMKM 🥬📦
 
-Dibangun menggunakan **Next.js (App Router)** dan **PostgreSQL (`pg`)** dengan query SQL terparameterisasi dan transaksi atomik tanpa ORM.
+**Fresh Inventory. Accurate FEFO. Transparent POS.**
+Platform Manajemen Inventori Batch Kedaluwarsa (FEFO) & Kasir (POS) Terintegrasi Katalog Publik untuk UMKM
 
----
+![Next.js](https://img.shields.io/badge/Next.js-16.4-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-19.3-61DAFB?style=for-the-badge&logo=react&logoColor=black)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.3-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-pg-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![Auth](https://img.shields.io/badge/Session-HMAC_SHA256-087F5B?style=for-the-badge&logo=jsonwebtokens&logoColor=white)
 
-## Fitur Utama
+</div>
 
-- **Autentikasi & Otorisasi Berbasis Peran (`admin` & `kasir`)**
-  - Password di-hash menggunakan `crypto.scryptSync` + salt acak 16-byte dan verifikasi `timingSafeEqual`.
-  - Sesi login disimpan melalui cookie `httpOnly` (`freshstock_session`) bertanda tangan HMAC-SHA256 (masa aktif 12 jam).
-  - Pemilik/Admin (`admin`) mengelola master data, inventori, stok masuk, pembatalan transaksi, dan laporan. Kasir (`kasir`) berfokus pada POS dan riwayat transaksi miliknya.
-- **Manajemen Master Data & Pengguna (`Produk`, `Kategori`, `Pelanggan`, `Pengguna`)**
-  - CRUD kategori, produk (harga jual, satuan, batas stok minimum, status aktif/nonaktif), dan pelanggan tetap.
-  - Manajemen akun `admin` dan `kasir` (`/pengguna`): tambah pengguna, ubah peran, reset password, dan aktif/nonaktifkan akun (sesi akun nonaktif otomatis ditolak).
-  - Produk yang sudah memiliki batch stok atau riwayat transaksi dilindungi dari penghapusan dan dapat dinonaktifkan (`is_active = false`).
-- **Inventori Berbasis Batch, Pemusnahan, Opname & Riwayat Stok**
-  - Setiap penerimaan stok dicatat sebagai batch baru dengan `jumlah_masuk`, `stok_tersisa`, `tanggal_masuk`, dan `tanggal_kedaluwarsa` tanpa menimpa batch sebelumnya.
-  - Klasifikasi status batch otomatis: **Aman**, **Segera Kedaluwarsa** (dalam `EXPIRY_WARNING_DAYS`, default 7 hari), dan **Kedaluwarsa**.
-  - Mendukung pemusnahan batch kedaluwarsa/rusak (`write_off`), penyesuaian stok opname (`adjust`), serta audit log lengkap pada `/riwayat-stok`.
-  - Ekspor data inventori batch, riwayat stok, dan laporan penjualan ke file **CSV**.
-- **Penjualan Kasir (POS) dengan Alokasi FEFO Atomik**
-  - Sistem otomatis mengunci baris batch layak jual (`stok_tersisa > 0` dan `tanggal_kedaluwarsa >= CURRENT_DATE`) menggunakan `FOR UPDATE`, mengurutkan berdasarkan `tanggal_kedaluwarsa ASC, tanggal_masuk ASC, id_batch ASC`, serta mengalokasikan lintas batch jika satu batch tidak mencukupi.
-  - Batch yang sudah kedaluwarsa diblokir dari penjualan.
-  - Mendukung filter kategori cepat, tambah pelanggan baru langsung dari POS, metode pembayaran `Tunai`, `QRIS`, `Transfer`, `Kartu`, perhitungan uang diterima & kembalian untuk tunai, serta cetak struk transaksi.
-- **Riwayat & Pembatalan Transaksi**
-  - Menampilkan detail alokasi batch per item beserta `harga_satuan` historis saat transaksi terjadi.
-  - Admin dapat membatalkan transaksi berstatus `berhasil` secara atomik dan mengembalikan stok ke batch asal.
-- **Dashboard & Laporan Penjualan**
-  - Ringkasan produk aktif, total stok layak jual, produk stok menipis, peringatan batch mendekati/sudah kedaluwarsa, tren penjualan 7 hari terakhir, dan produk terlaris.
-  - Laporan penjualan dapat difilter berdasarkan rentang tanggal.
+FreshStock adalah aplikasi web operasional untuk **UMKM makanan dan minuman** yang dibangun dengan **Next.js (App Router)** dan **PostgreSQL** (`pg`, raw SQL terparameter tanpa ORM). Platform ini menghubungkan etalase katalog publik dengan sistem manajemen stok berbasis **batch & tanggal kedaluwarsa (FEFO — *First Expired, First Out*)**, kasir POS multi-kasir dengan **Manajemen Shift & Blind Cash Reconciliation**, serta audit log pergerakan stok dan transaksi.
 
 ---
 
-## Teknologi yang Digunakan
+## 📑 Daftar Isi
 
-- **Framework**: Next.js `16.4.6` (App Router + Turbopack)
-- **UI**: React `19.3.0`, Tailwind CSS `4.3.3` (`@tailwindcss/turbopack`), `lucide-react`
-- **Database**: PostgreSQL dengan driver `pg` (`^8.23.1`, tanpa ORM)
-- **Linting**: ESLint `^9` & `eslint-config-next`
+- [✨ Core Features & Technical Implementation](#-core-features--technical-implementation)
+- [🛠️ Tech Stack](#️-tech-stack)
+- [📐 System Architecture](#-system-architecture)
+- [🗄️ Database Schema](#️-database-schema)
+- [📂 Struktur Direktori](#-struktur-direktori)
+- [🌐 REST API Endpoints](#-rest-api-endpoints)
+- [🚀 Panduan Instalasi Lokal](#-panduan-instalasi-lokal)
+- [🧪 Testing & Deployment](#-testing--deployment)
 
 ---
 
-## Struktur Proyek
+## ✨ Core Features & Technical Implementation
 
-```text
-FreshStock/
-├── db/
-│   ├── schema.sql              # Skema 8 tabel PostgreSQL, constraint, dan indeks FEFO
-│   ├── seed.sql                # Data dummy awal (akun demo, kategori, produk, batch, transaksi, riwayat stok)
-│   └── explain_analyze.sql     # Query pengujian performa (EXPLAIN ANALYZE, BUFFERS)
-├── public/                     # Aset statis
-├── src/
-│   ├── app/
-│   │   ├── api/                # Route Handlers (auth, dashboard, kategori, produk, batch-stok, riwayat-stok, pengguna, pelanggan, transaksi, laporan)
-│   │   ├── inventori/          # Halaman pemantauan batch stok, opname, pemusnahan & ekspor CSV
-│   │   ├── kategori/           # Halaman kelola kategori
-│   │   ├── laporan/            # Halaman laporan penjualan & ekspor CSV
-│   │   ├── login/              # Halaman login
-│   │   ├── pelanggan/          # Halaman kelola pelanggan
-│   │   ├── pengguna/           # Halaman manajemen pengguna admin & kasir
-│   │   ├── pos/                # Halaman kasir / POS FEFO & cetak struk
-│   │   ├── produk/             # Halaman kelola produk & detail batch
-│   │   ├── riwayat-stok/       # Halaman audit log pergerakan stok per batch
-│   │   ├── stok-masuk/         # Halaman pencatatan stok masuk
-│   │   ├── transaksi/          # Halaman riwayat, detail, cetak struk & pembatalan transaksi
-│   │   ├── globals.css         # Konfigurasi Tailwind CSS, tema warna & aturan @media print
-│   │   ├── layout.js           # Root layout & ToastProvider
-│   │   └── page.js             # Halaman Dashboard (admin)
-│   ├── components/             # Komponen UI client & shared (AppShell, Modal, Pagination, ConfirmDialog, dll.)
-│   └── lib/
-│       ├── auth.js             # Sesi & otorisasi API (cek status aktif di DB)
-│       ├── authCrypto.js       # Hashing password (scrypt) & token HMAC-SHA256
-│       ├── csv.js              # Utilitas ekspor CSV UTF-8
-│       ├── db.js               # Pool koneksi PostgreSQL, withTransaction, parsePagination & mapPgError
-│       ├── fefo.js             # Wrapper transaksi penjualan FEFO, pembatalan & penyesuaian batch
-│       ├── fefoCore.js         # Logika inti FEFO & audit log pergerakan stok
-│       ├── format.js           # Formatter Rupiah, tanggal lokal, nomor transaksi, status batch
-│       └── pageAuth.js         # Proteksi akses halaman Server Component (requirePageAuth)
-├── tests/
-│   └── core.test.mjs           # Unit test helper format, authCrypto, csv, dan logika FEFO
-├── eslint.config.mjs
-├── jsconfig.json
-├── next.config.mjs
-└── package.json
+### 1. 🌐 Etalase Publik Terpadu & Detail Produk
+
+- **Beranda Terpadu (`/`)**: Menggabungkan Hero Section (`FreshStockMascot`), daftar **Kategori Produk** (paginasi 7 item per halaman, klik kategori langsung memfilter katalog), **Katalog Produk** interaktif (pencarian nama, filter kategori, ketersediaan `tersedia`/`terbatas`/`habis`, rentang harga, pengurutan, serta paginasi 7 produk per halaman), dan bagian **Tentang Kami & Komitmen FreshStock** beserta metrik ringkasan publik (`total_produk`, `produk_siap_beli`, `total_kategori`).
+- **Top Bar Minimalis (`PublicShell`)**: Menampilkan identitas FreshStock dan tombol masuk sesuai peran (`Login` untuk tamu, `Masuk Kasir` untuk kasir, atau `Dashboard Admin` untuk admin). Rute `/katalog` dan `/tentang-kami` diarahkan otomatis ke `/#katalog` dan `/#tentang-kami`.
+- **Detail Produk Publik (`/produk/[id]`)**: Menampilkan foto produk, harga jual sinkron dengan POS, status ketersediaan nyata dari batch layak jual (tanpa mengekspos ID batch atau harga pokok), serta produk terkait.
+
+### 2. 🔐 Autentikasi & Otorisasi Berbasis Peran (RBAC)
+
+- **Keamanan Kredensial & Sesi**: Password di-hash menggunakan `crypto.scryptSync` + salt acak 16-byte dan verifikasi `timingSafeEqual` (`src/lib/authCrypto.js`). Sesi disimpan pada HTTP-only cookie `freshstock_session` bertanda tangan **HMAC-SHA256** (masa aktif 12 jam).
+- **Guard Bertingkat**: `src/proxy.js` menjaga rute terproteksi (`/dashboard`, `/pos`, `/produk`, `/kategori`, `/inventori`, `/stok-masuk`, `/riwayat-stok`, `/pelanggan`, `/pengguna`, `/transaksi`, `/shift`, `/laporan`), sementara Server Component (`requirePageAuth`) dan API guards (`requireAuth`) memverifikasi status aktif pengguna langsung ke PostgreSQL.
+
+### 3. 📦 Inventori Batch FEFO, Stok Masuk & Audit Stok
+
+- **Pencatatan Batch Terpisah (`/stok-masuk`)**: Setiap penerimaan stok mencatat batch baru (`jumlah_masuk`, `stok_tersisa`, `tanggal_masuk`, `tanggal_kedaluwarsa`) tanpa menimpa batch lama, dilengkapi daftar riwayat batch terbaru (paginasi 7 data per halaman).
+- **Pemantauan Batch (`/inventori` & `/inventori-batch`)**: Klasifikasi otomatis **Aman**, **Segera Kedaluwarsa** (dalam `EXPIRY_WARNING_DAYS`, default 7 hari), dan **Kedaluwarsa**, serta dukungan pemusnahan (`write_off`), opname penyesuaian (`adjust`), filter rentang tanggal, paginasi 7 data, dan ekspor **CSV UTF-8**.
+- **Audit Log Pergerakan Stok (`/riwayat-stok`)**: Mencatat setiap pergerakan (`stok_masuk`, `penjualan`, `pembatalan`, `pemusnahan`, `penyesuaian`) beserta `stok_sebelum`, `stok_sesudah`, aktor, dan referensi transaksi.
+
+### 4. 🛒 POS Multi-Kasir, FEFO Atomik & Draft Keranjang
+
+- **Alokasi FEFO Atomik (`POST /api/transaksi`)**: Mengunci baris batch layak jual (`stok_tersisa > 0` dan `tanggal_kedaluwarsa >= CURRENT_DATE`) menggunakan `FOR UPDATE`, mengurutkan berdasarkan `tanggal_kedaluwarsa ASC, tanggal_masuk ASC, id_batch ASC`, dan mengalokasikan lintas batch secara atomik dalam transaksi SQL. Mendukung *idempotency key* untuk mencegah transaksi ganda akibat double-click/retry.
+- **Draft Keranjang Pelanggan (*Hold Cart* — `localStorage`)**: Kasir dapat menahan keranjang ke **Draft** (dengan label catatan pelanggan) tanpa memotong stok database agar antrean berikutnya tetap berjalan lancar, lalu melanjutkannya kembali dengan validasi ulang stok dan harga terkini (`src/lib/posDraftCore.js`).
+- **Pembayaran & Struk**: Mendukung `Tunai`, `QRIS`, `Transfer`, dan `Kartu`, tambah pelanggan cepat langsung dari POS, perhitungan kembalian, serta cetak struk transaksi.
+
+### 5. 🕒 Manajemen Shift Kasir & Blind Cash Reconciliation
+
+- **Siklus Shift (`/shift`)**: Kasir membuka shift dengan `opening_cash` sebelum bertransaksi di POS, serta dapat mencatat pergerakan kas manual (`kas_masuk` / `kas_keluar`).
+- **Blind Cash Closing**: Selama shift berstatus `buka`, `expected_cash` dan `cash_sales` disembunyikan dari kasir. Saat menutup shift, kasir menginput kas fisik terlebih dahulu (`actual_cash_locked`), barulah sistem menghitung selisih (*variance*) dan mewajibkan alasan jika terdapat selisih (`menunggu_alasan` → `tutup`). Admin dapat memantau seluruh shift, melakukan koreksi rekonsiliasi, dan meninjau log audit (`/api/audit`).
+- **Blind Closing Hybrid pada Riwayat Transaksi (`/transaksi`)**: Saat shift kasir sedang aktif, transaksi pada shift berjalan disembunyikan dari daftar umum kasir agar target kas tidak dapat ditebak; kasir tetap dapat mencari **nomor struk persis** (misal `TRX-0012`) untuk cetak ulang struk atau pengajuan *void/refund* berotorisasi Admin.
+
+### 6. 🖼️ Manajemen Master Data, Foto Produk & Laporan
+
+- **Master Produk & Upload Foto (`/produk`, `/kategori`, `/pelanggan`, `/pengguna`)**: CRUD lengkap dengan paginasi 7 data per halaman. Upload foto produk mendukung validasi *magic-byte* (JPEG/PNG/WebP, menolak SVG/file tidak valid) yang disimpan lokal di `storage/uploads/products/` dan disajikan melalui `/api/uploads/products/[filename]`.
+- **Dashboard & Laporan (`/dashboard`, `/laporan`)**: Pemisahan peringatan stok habis, stok menipis, dan stok aman beserta shortcut restock, tren penjualan 7 hari, produk terlaris, serta ekspor laporan penjualan CSV.
+
+---
+
+## 🛠️ Tech Stack
+
+Sesuai `package.json`, `next.config.mjs`, `eslint.config.mjs`, dan `jsconfig.json`:
+
+| Kategori | Teknologi | Versi / Keterangan |
+| --- | --- | --- |
+| Framework | Next.js (App Router) | `16.4.6` (Turbopack) |
+| UI Library | React & React DOM | `19.3.0` |
+| Styling | Tailwind CSS & `@tailwindcss/turbopack` | `4.3.3` |
+| Basis Data | PostgreSQL (`pg`) | `^8.23.1` (raw SQL terparameter, connection pool maks 10) |
+| Keamanan & Sesi | Node `crypto` (`scryptSync` + `HMAC-SHA256`) | Hash password + HTTP-only cookie `freshstock_session` |
+| Ikon | `lucide-react` | `^1.82.0` |
+| Linter & Test | ESLint & `node --test` | ESLint `^9` (`eslint-config-next` `16.4.6`), 13 unit test |
+| Path Alias | `jsconfig.json` | `@/*` mengarah ke `./src/*` |
+
+---
+
+## 📐 System Architecture
+
+Aplikasi menggunakan arsitektur **Next.js full-stack**: Server Component dan Route Handler berjalan dalam satu proyek, dengan akses basis data langsung melalui raw SQL terparameter dan transaksi atomik.
+
+```mermaid
+flowchart LR
+    U["🌐 Browser<br/>(Publik / Kasir / Admin)"] --> P["🛡️ src/proxy.js<br/>Guard sesi & otorisasi rute"]
+    P --> S["📄 Server Components<br/>requirePageAuth()"]
+    P --> A["⚙️ Route Handlers /api/*<br/>requireAuth()"]
+    S --> L["📦 src/lib<br/>db, auth, fefo, shift, posDraftCore, productMediaCore"]
+    A --> L
+    L --> D[("🐘 PostgreSQL<br/>pool maks 10 + FOR UPDATE")]
+    A --> F["🗂️ public/products & storage/uploads<br/>Foto produk lokal"]
 ```
 
 ---
 
-## Prasyarat
+## 🗄️ Database Schema
 
-- **Node.js** (disarankan v20+ / v22+)
-- **npm**
-- **PostgreSQL** (lokal atau terkelola)
+Skema didefinisikan di `db/schema.sql`, `db/migrate_v2.sql`, serta auto-migrasi aman di `src/lib/ensureSchema.js`, dengan data awal di `db/seed.sql`:
+
+| Aspek | Implementasi |
+| --- | --- |
+| Query | Raw SQL terparameter melalui `pg` (tanpa ORM, connection pool maks 10) |
+| Konsistensi data | Penjualan FEFO (`FOR UPDATE`), pembatalan/void, opname, dan tutup shift dalam transaksi SQL |
+| Tabel utama | `pengguna`, `kategori`, `produk`, `pelanggan`, `batch_stok`, `transaksi`, `detail_transaksi`, `riwayat_stok` |
+| Tabel shift & audit | `shift_kasir`, `pergerakan_kas_shift`, `audit_log` |
+| Foto produk | Kolom `gambar_url` pada `produk` + fallback kata kunci pada `publicCatalogCore.js` |
+| Indeks performa | Termasuk partial index FEFO `idx_batch_produk_fefo` (`WHERE stok_tersisa > 0`) dan indeks shift/audit |
 
 ---
 
-## Instalasi & Menjalankan Secara Lokal
+## 📂 Struktur Direktori
 
-### 1. Pasang Dependensi
+```text
+FreshStock/
+├── db/
+│   ├── schema.sql                  # Skema DDL PostgreSQL utama
+│   ├── migrate_v2.sql              # Migrasi skema shift, audit, dan gambar produk
+│   ├── seed.sql                    # Data awal demo (akun, kategori, produk, batch, transaksi)
+│   └── explain_analyze.sql         # Pengujian rencana eksekusi query (EXPLAIN ANALYZE)
+├── public/
+│   └── products/                   # Aset foto produk bawaan (.jpg)
+├── storage/                        # Unggahan foto produk runtime (diabaikan di .gitignore)
+├── src/
+│   ├── proxy.js                    # Guard sesi & otorisasi rute terpusat
+│   ├── app/                        # Halaman (/, /login, /dashboard, /pos, /produk, /inventori, /shift, dll.) & 29 API Route Handlers
+│   ├── components/                 # Komponen UI per domain (PublicHomeClient, CatalogClient, PosClient, ShiftClient, dll.)
+│   └── lib/                        # Helper inti (db, ensureSchema, auth, authCrypto, fefo, fefoCore, shift, shiftCore, posDraftCore, productMediaCore, format, csv)
+├── tests/
+│   └── core.test.mjs               # 13 unit test inti (format, FEFO, shift, media, posDraftCore, dll.)
+├── .env.example                    # Contoh daftar variabel environment
+├── eslint.config.mjs               # Konfigurasi ESLint
+├── jsconfig.json                   # Alias path @/*
+├── next.config.mjs                 # Konfigurasi Next.js
+└── package.json                    # Dependensi dan skrip NPM
+```
+
+---
+
+## 🌐 REST API Endpoints
+
+Autentikasi memakai sesi cookie HTTP-only `freshstock_session`. Jalur API utama:
+
+| Endpoint | Method | Akses | Deskripsi |
+| --- | --- | --- | --- |
+| `/api/auth/login` & `/logout` | POST | Publik | Autentikasi kasir/admin & hapus cookie sesi |
+| `/api/auth/me` | GET | Login | Mengambil informasi sesi pengguna aktif |
+| `/api/public/katalog`, `/kategori`, `/produk/[id]` | GET | Publik | Katalog publik, kategori, dan detail produk aman |
+| `/api/dashboard` | GET | `admin` | Metrik stok, peringatan batch, tren 7 hari, produk terlaris |
+| `/api/kategori`, `/produk`, `/pelanggan`, `/pengguna` | GET, POST, PATCH, DELETE | `admin` / `kasir` | Manajemen master data & akun pengguna |
+| `/api/batch-stok` & `/api/batch-stok/[id]` | GET, POST, PATCH | `admin` | Pencatatan stok masuk, pemusnahan (`write_off`), & opname (`adjust`) |
+| `/api/riwayat-stok` | GET | `admin` | Audit log pergerakan stok per batch |
+| `/api/transaksi` & `/api/transaksi/[id]` | GET, POST, PATCH | `kasir`, `admin` | Penjualan FEFO atomik, riwayat (blind hybrid), & void/pembatalan |
+| `/api/shift`, `/aktif`, `/[id]`, `/[id]/kas`, `/[id]/tutup` | GET, POST, PATCH | `kasir`, `admin` | Buka shift, pergerakan kas, blind close reconciliation, & koreksi admin |
+| `/api/audit` | GET | `admin` | Log audit aktivitas sistem & transaksi |
+| `/api/upload/produk` & `/api/uploads/products/[filename]` | POST, GET | `admin` / Publik | Upload foto produk (validasi *magic-byte*) & penyajian gambar |
+| `/api/laporan` | GET | `admin` | Laporan penjualan harian & produk terlaris per rentang tanggal |
+
+---
+
+## 🚀 Panduan Instalasi Lokal
+
+### Prasyarat
+
+- Node.js (disarankan v20+ / v22+) dan npm
+- PostgreSQL yang berjalan lokal atau dapat diakses melalui string koneksi
+
+### 1. Instalasi Dependensi
 
 ```bash
 npm install
 ```
 
-### 2. Konfigurasi Environment Variable
+### 2. Konfigurasi Variabel Environment
 
-Buat file `.env.local` (atau `.env`) pada root proyek:
+Salin `.env.example` menjadi `.env.local` di direktori root, lalu sesuaikan nilainya:
 
-```env
-DATABASE_URL=postgresql://postgres:password@localhost:5432/freshstock_umkm
-AUTH_SECRET=ganti-dengan-secret-acak-yang-panjang-dan-aman
-EXPIRY_WARNING_DAYS=7
+```bash
+cp .env.example .env.local
 ```
 
-Keterangan variabel:
-- `DATABASE_URL` (**wajib**): string koneksi PostgreSQL untuk `pg.Pool`.
-- `AUTH_SECRET` (sangat disarankan di produksi): kunci HMAC-SHA256 untuk penandatanganan token sesi. Jika tidak disetel, aplikasi memakai fallback secret bawaan untuk pengembangan lokal.
-- `EXPIRY_WARNING_DAYS` (opsional, default `7`): batas hari peringatan batch yang mendekati kedaluwarsa.
+| Variabel | Deskripsi |
+| --- | --- |
+| `DATABASE_URL` | (**Wajib**) String koneksi PostgreSQL untuk `pg.Pool` |
+| `AUTH_SECRET` | Kunci rahasia HMAC-SHA256 untuk penandatanganan token sesi |
+| `EXPIRY_WARNING_DAYS` | *(Opsional, default `7`)* Batas hari peringatan batch mendekati kedaluwarsa |
 
-### 3. Inisialisasi Database PostgreSQL
+### 3. Inisialisasi Basis Data
 
-Buat database terlebih dahulu (misalnya `freshstock_umkm`), lalu jalankan skema dan data awal:
+1. Buat basis data PostgreSQL baru (misalnya `freshstock_umkm`).
+2. Jalankan `db/schema.sql`, `db/migrate_v2.sql`, dan `db/seed.sql`:
 
 ```bash
 psql -U postgres -d freshstock_umkm -f db/schema.sql
+psql -U postgres -d freshstock_umkm -f db/migrate_v2.sql
 psql -U postgres -d freshstock_umkm -f db/seed.sql
 ```
 
-*(Opsional)* Untuk menguji rencana eksekusi dan indeks query:
+> ⚠️ **Perhatian:** `db/schema.sql` diawali `DROP TABLE IF EXISTS ... CASCADE`, sehingga akan menghapus tabel lama jika dijalankan ulang pada database yang sudah berisi data.
 
-```bash
-psql -U postgres -d freshstock_umkm -f db/explain_analyze.sql
-```
+**Akun demo** (`db/seed.sql`):
 
-### 4. Jalankan Server Pengembangan
+| Peran | Username | Password |
+| --- | --- | --- |
+| Admin | `admin` | `admin123` |
+| Kasir | `kasir` | `kasir123` |
+
+### 4. Menjalankan Aplikasi
 
 ```bash
 npm run dev
 ```
 
-Buka [http://localhost:3000](http://localhost:3000) di browser.
+Buka browser di **http://localhost:3000** 🎉
 
 ---
 
-## Skrip NPM
+## 🧪 Testing & Deployment
 
 | Perintah | Deskripsi |
 | --- | --- |
-| `npm run dev` | Menjalankan server pengembangan Next.js |
-| `npm run build` | Membangun aplikasi untuk produksi |
-| `npm run start` | Menjalankan hasil build produksi |
-| `npm run lint` | Menjalankan ESLint pada seluruh proyek |
-| `npm test` | Menjalankan unit test inti menggunakan `node --test` |
+| `npm run dev` | Menjalankan server pengembangan Next.js (default `http://localhost:3000`) |
+| `npm test` | Menjalankan 13 unit test inti menggunakan `node --test tests/*.test.mjs` |
+| `npm run lint` | Analisis statik ESLint (`core-web-vitals`) untuk menjaga konvensi kode |
+| `npm run build` | Membangun bundel produksi Next.js |
+| `npm run start` | Menjalankan server produksi (setelah `npm run build`) |
 
 ---
 
-## Akun Demo Pengujian (`db/seed.sql`)
+<div align="center">
 
-| Peran | Username | Password | Hak Akses Utama |
-| --- | --- | --- | --- |
-| Pemilik / Admin (`admin`) | `admin` | `admin123` | Dashboard, Produk, Kategori, Inventori Batch, Stok Masuk, Pelanggan, Riwayat Transaksi (+ Batal), Laporan |
-| Kasir (`kasir`) | `kasir` | `kasir123` | Penjualan / POS (`/pos`), Riwayat Transaksi miliknya (`/transaksi`) |
+© 2026 FreshStock UMKM — Sistem Inventori FEFO & Kasir POS
 
----
-
-## Skema Database (`db/schema.sql`)
-
-| Tabel | Fungsi |
-| --- | --- |
-| `pengguna` | Akun pengguna (`admin`, `kasir`) dengan hash password |
-| `kategori` | Pengelompokan produk (`nama_kategori` unik) |
-| `produk` | Master produk, `harga_jual`, `satuan`, `stok_minimum`, dan `is_active` |
-| `pelanggan` | Data pelanggan tetap (`nama_pelanggan`, `no_hp`, `alamat`) |
-| `batch_stok` | Batch stok masuk per produk (`jumlah_masuk`, `stok_tersisa`, `tanggal_masuk`, `tanggal_kedaluwarsa`) |
-| `transaksi` | Header penjualan (`total_harga`, `metode_pembayaran`, `status`: `berhasil` / `dibatalkan`) |
-| `detail_transaksi` | Alokasi per batch per transaksi (`jumlah`, `harga_satuan`, `subtotal`) |
-| `riwayat_stok` | Audit log pergerakan stok (`stok_masuk`, `penjualan`, `pembatalan`, `pemusnahan`, `penyesuaian`) |
-
----
-
-## Daftar Endpoint API
-
-| Method & Endpoint | Akses | Fungsi |
-| --- | --- | --- |
-| `POST /api/auth/login` | Publik | Autentikasi dan set cookie sesi |
-| `POST /api/auth/logout` | Publik | Menghapus cookie sesi |
-| `GET /api/auth/me` | Login | Mengambil informasi sesi pengguna aktif |
-| `GET /api/dashboard` | `admin` | Metrik ringkasan, peringatan batch & stok, tren 7 hari, produk terlaris |
-| `GET /api/kategori` | `admin`, `kasir` | Daftar kategori beserta jumlah produk |
-| `POST /api/kategori` | `admin` | Tambah kategori baru |
-| `PATCH /api/kategori/[id]` | `admin` | Ubah data kategori |
-| `DELETE /api/kategori/[id]` | `admin` | Hapus kategori (ditolak jika masih memiliki produk) |
-| `GET /api/produk` | `admin`, `kasir` | Daftar produk beserta agregasi stok layak jual & kedaluwarsa |
-| `POST /api/produk` | `admin` | Tambah produk baru |
-| `GET /api/produk/[id]` | `admin`, `kasir` | Detail produk dan daftar batch terurut FEFO |
-| `PATCH /api/produk/[id]` | `admin` | Ubah data produk atau toggle `is_active` |
-| `DELETE /api/produk/[id]` | `admin` | Hapus produk (ditolak jika sudah memiliki batch/transaksi) |
-| `GET /api/batch-stok` | `admin` | Daftar batch stok dengan filter, paginasi & ringkasan status |
-| `POST /api/batch-stok` | `admin` | Mencatat batch stok masuk baru (+ audit log `riwayat_stok`) |
-| `PATCH /api/batch-stok/[id]` | `admin` | Pemusnahan (`write_off`) atau penyesuaian opname (`adjust`) batch stok |
-| `GET /api/riwayat-stok` | `admin` | Audit log pergerakan stok per batch dengan filter & paginasi |
-| `GET /api/pengguna` | `admin` | Daftar akun pengguna sistem |
-| `POST /api/pengguna` | `admin` | Menambah akun `admin` atau `kasir` baru |
-| `PATCH /api/pengguna/[id]` | `admin` | Mengubah nama, peran, status aktif, atau reset password pengguna |
-| `GET /api/pelanggan` | `admin`, `kasir` | Daftar pelanggan beserta jumlah transaksi |
-| `POST /api/pelanggan` | `admin`, `kasir` | Tambah pelanggan baru |
-| `PATCH /api/pelanggan/[id]` | `admin` | Ubah data pelanggan |
-| `DELETE /api/pelanggan/[id]` | `admin` | Hapus pelanggan (ditolak jika sudah memiliki transaksi) |
-| `GET /api/transaksi` | `admin`, `kasir` | Riwayat transaksi (`kasir` hanya melihat transaksinya sendiri) |
-| `POST /api/transaksi` | `kasir` | Membuat transaksi penjualan atomik dengan alokasi FEFO |
-| `GET /api/transaksi/[id]` | `admin`, `kasir` | Detail transaksi beserta rincian batch FEFO |
-| `PATCH /api/transaksi/[id]` | `admin` | Membatalkan transaksi (`{ "action": "cancel" }`) & mengembalikan stok |
-| `GET /api/laporan` | `admin` | Laporan pendapatan, penjualan harian, dan produk terlaris per rentang tanggal |
+</div>
