@@ -7,6 +7,7 @@ import ConfirmDialog from "./ConfirmDialog";
 import Modal from "./Modal";
 import { EmptyState, ErrorState, LoadingState } from "./DataState";
 import { useToast } from "./ToastProvider";
+import { validateIndonesianPhoneNumber } from "@/lib/format";
 
 export default function PelangganClient({ user }) {
   const { showToast } = useToast();
@@ -82,6 +83,11 @@ export default function PelangganClient({ user }) {
     e.preventDefault();
     if (!nama.trim()) {
       showToast("Nama pelanggan wajib diisi.", "warning");
+      return;
+    }
+    const phoneCheck = validateIndonesianPhoneNumber(noHp);
+    if (!phoneCheck.valid) {
+      showToast(phoneCheck.error, "warning");
       return;
     }
 
@@ -285,13 +291,20 @@ export default function PelangganClient({ user }) {
               Nomor HP
             </label>
             <input
-              type="text"
-              maxLength={20}
+              type="tel"
+              inputMode="tel"
+              maxLength={15}
+              pattern="^(?:08|\+628)\d{8,11}$"
+              title="Nomor HP harus diawali 08 (10–13 digit) atau +628 (12–15 karakter)"
               value={noHp}
               onChange={(e) => setNoHp(e.target.value)}
-              placeholder="0812xxxxxxxx"
+              placeholder="081234567890 atau +6281234567890"
               className="fs-input fs-tabular mt-1.5 w-full px-3.5 py-2 text-sm"
             />
+            <p className="mt-1 text-[11px] text-[#718078]">
+              Awali dengan <code className="font-mono">08</code> (10–13 digit) atau{" "}
+              <code className="font-mono">+628</code> (12–15 karakter).
+            </p>
           </div>
           <div>
             <label className="block text-[13px] font-semibold text-[#172B24]">

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { mapPgError, parseJsonBody, query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
+import { validateIndonesianPhoneNumber } from "@/lib/format";
 
 export async function GET(request) {
   const { error } = await requireAuth(["admin", "kasir"]);
@@ -55,7 +56,7 @@ export async function POST(request) {
       return NextResponse.json({ error: jsonError }, { status: 400 });
     }
     const nama_pelanggan = String(body?.nama_pelanggan || "").trim();
-    const no_hp = String(body?.no_hp ?? "").trim() || null;
+    const phoneCheck = validateIndonesianPhoneNumber(body?.no_hp);
     const alamat = String(body?.alamat ?? "").trim() || null;
 
     if (!nama_pelanggan) {
@@ -64,6 +65,10 @@ export async function POST(request) {
         { status: 400 }
       );
     }
+    if (!phoneCheck.valid) {
+      return NextResponse.json({ error: phoneCheck.error }, { status: 400 });
+    }
+    const no_hp = phoneCheck.value;
 
     const res = await query(
       `INSERT INTO pelanggan (nama_pelanggan, no_hp, alamat)

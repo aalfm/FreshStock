@@ -113,7 +113,7 @@ Skema didefinisikan di `db/schema.sql`, `db/migrate_v2.sql`, serta auto-migrasi 
 | Query | Raw SQL terparameter melalui `pg` (tanpa ORM, connection pool maks 10) |
 | Konsistensi data | Penjualan FEFO (`FOR UPDATE`), pembatalan/void, opname, dan tutup shift dalam transaksi SQL |
 | Tabel utama | `pengguna`, `kategori`, `produk`, `pelanggan`, `batch_stok`, `transaksi`, `detail_transaksi`, `riwayat_stok` |
-| Tabel shift & audit | `shift_kasir`, `pergerakan_kas_shift`, `audit_log` |
+| Tabel shift & audit | `shift_kasir`, `pergerakan_kas_shift`, `audit_aktivitas` |
 | Foto produk | Kolom `gambar_url` pada `produk` + fallback kata kunci pada `publicCatalogCore.js` |
 | Indeks performa | Termasuk partial index FEFO `idx_batch_produk_fefo` (`WHERE stok_tersisa > 0`) dan indeks shift/audit |
 

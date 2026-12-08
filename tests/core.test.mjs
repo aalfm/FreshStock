@@ -13,6 +13,7 @@ import {
   isValidIsoDate,
   paginateItems,
   parseExactTransactionId,
+  validateIndonesianPhoneNumber,
 } from "../src/lib/format.js";
 import {
   sanitizePublicProduct,
@@ -84,6 +85,16 @@ test("format helpers: formatRupiah, formatNoTransaksi, getLocalDateString, forma
   const clamped = paginateItems([1, 2, 3], 99, 2);
   assert.deepEqual(clamped.items, [3]);
   assert.equal(clamped.pagination.page, 2);
+
+  assert.deepEqual(validateIndonesianPhoneNumber(""), { valid: true, value: null, error: null });
+  assert.equal(validateIndonesianPhoneNumber("0812345678").valid, true);
+  assert.equal(validateIndonesianPhoneNumber("0812345678901").valid, true);
+  assert.equal(validateIndonesianPhoneNumber("+6281234567890").valid, true);
+  assert.equal(validateIndonesianPhoneNumber("081234567").valid, false);
+  assert.equal(validateIndonesianPhoneNumber("08123456789012").valid, false);
+  assert.equal(validateIndonesianPhoneNumber("628123456789").valid, false);
+  assert.equal(validateIndonesianPhoneNumber("07123456789").valid, false);
+  assert.equal(validateIndonesianPhoneNumber("0812-3456-7890").valid, false);
   assert.equal(getLocalDateString(new Date(2026, 10, 28)), "2026-11-28");
   assert.match(formatTanggal("2026-11-28"), /28.*2026/);
   assert.equal(formatTanggal("2026-02-31"), "-");

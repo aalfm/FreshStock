@@ -171,3 +171,25 @@ export function paginateItems(items, page = 1, limit = 12) {
     },
   };
 }
+
+export const INDONESIAN_PHONE_REGEX = /^(?:08|\+628)\d{8,11}$/;
+
+/**
+ * Memvalidasi nomor HP Indonesia (opsional jika kosong, atau diawali 08 / +628
+ * dengan panjang 10–13 digit lokal).
+ */
+export function validateIndonesianPhoneNumber(rawPhone) {
+  const trimmed = String(rawPhone ?? "").trim();
+  if (!trimmed) {
+    return { valid: true, value: null, error: null };
+  }
+  if (!INDONESIAN_PHONE_REGEX.test(trimmed)) {
+    return {
+      valid: false,
+      value: trimmed,
+      error:
+        "Nomor HP harus diawali 08 (10–13 digit) atau +628 (12–15 karakter) dan hanya berisi angka.",
+    };
+  }
+  return { valid: true, value: trimmed, error: null };
+}
