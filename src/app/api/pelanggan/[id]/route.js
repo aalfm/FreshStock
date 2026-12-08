@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isPositiveSafeInt, mapPgError, parseJsonBody, query } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
+import { validateIndonesianPhoneNumber } from "@/lib/format";
 
 export async function PATCH(request, { params }) {
   const { error } = await requireAuth(["admin"]);
@@ -23,7 +24,7 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ error: jsonError }, { status: 400 });
     }
     const nama_pelanggan = String(body?.nama_pelanggan || "").trim();
-    const no_hp = String(body?.no_hp ?? "").trim() || null;
+    const phoneCheck = validateIndonesianPhoneNumber(body?.no_hp);
     const alamat = String(body?.alamat ?? "").trim() || null;
 
     if (!nama_pelanggan) {
@@ -32,6 +33,10 @@ export async function PATCH(request, { params }) {
         { status: 400 }
       );
     }
+    if (!phoneCheck.valid) {
+      return NextResponse.json({ error: phoneCheck.error }, { status: 400 });
+    }
+    const no_hp = phoneCheck.value;
 
     const res = await query(
       `UPDATE pelanggan
